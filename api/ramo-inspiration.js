@@ -1,4 +1,8 @@
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
+
+// El modelo se puede cambiar desde Vercel (variable CLAUDE_VISION_MODEL) sin tocar código.
+const MODEL = process.env.CLAUDE_VISION_MODEL || 'claude-sonnet-5-6';
+const MENSAJE_ERROR = 'Ahora mismo no podemos analizar tu ramo. Inténtalo de nuevo en unos minutos.';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -12,7 +16,7 @@ export default async function handler(req, res) {
 
   const { imageBase64, mimeType = 'image/jpeg' } = req.body || {};
 
-  const systemPrompt = `Eres el florista experto de Selva Garden. Analiza este ramo floral e identifica: 1) Flores principales, 2) Follaje y complementos, 3) Estilo del arreglo, 4) Precio estimado en USD para Caracas Venezuela, 5) Si podemos hacerlo. Responde en espanol. Max 150 palabras.`;
+  const systemPrompt = `Eres el florista experto de Selva Garden. Analiza este ramo floral e identifica: 1) Flores principales, 2) Follaje y complementos, 3) Estilo del arreglo, 4) Precio estimado en euros en España, 5) Si podemos hacerlo. Responde en espanol. Max 150 palabras.`;
 
   try {
     const messages = imageBase64
@@ -23,7 +27,7 @@ export default async function handler(req, res) {
             { type: 'text', text: 'Analiza este ramo floral.' },
           ],
         }]
-      : [{ role: 'user', content: '¿Puedes inspirarme con una propuesta de ramo floral para Caracas?' }];
+      : [{ role: 'user', content: '¿Puedes inspirarme con una propuesta de ramo floral?' }];
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -33,8 +37,9 @@ export default async function handler(req, res) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
-        max_tokens: 500,
+        model: MODEL,
+        max_tokens: 2000, // incluye el razonamiento del modelo, no solo el texto
+        output_config: { effort: 'low' },
         system: systemPrompt,
         messages,
       }),
@@ -42,12 +47,20 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      return res.status(response.status).json({ error: err.error?.message || 'Claude API error' });
+      console.error('[ramo-inspiration] Claude API', response.status, MODEL, err.error?.message);
+      return res.status(502).json({ error: MENSAJE_ERROR });
     }
 
     const data = await response.json();
-    return res.status(200).json({ result: data.content?.[0]?.text || '' });
+    // La respuesta puede empezar con bloques de razonamiento: se leen solo los de texto.
+    const result = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    if (!result) {
+      console.error('[ramo-inspiration] Respuesta sin texto', MODEL, data.stop_reason);
+      return res.status(502).json({ error: MENSAJE_ERROR });
+    }
+    return res.status(200).json({ result });
   } catch (e) {
-    return res.status(500).json({ error: e.message || 'Internal server error' });
+    console.error('[ramo-inspiration]', e);
+    return res.status(500).json({ error: MENSAJE_ERROR });
   }
 }
