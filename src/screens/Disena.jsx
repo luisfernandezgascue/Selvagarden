@@ -7,7 +7,7 @@ import { nombreProducto, detalleProducto } from '../lib/producto';
 import { prepararFoto } from '../lib/foto';
 import { cargarCatalogoDiseno, listarDisenos, guardarDiseno, pedirDiseno } from '../lib/disenos';
 import {
-  PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, TAMANOS, MAX_FOTOS, validarRespuestas, resumirRespuestas, superficie,
+  PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
   especiesPosibles, estilosDisponibles, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
 } from '../lib/diseno';
 import Plano, { colorConjunto } from './Plano';
@@ -138,13 +138,13 @@ function Resultado({ diseno, catalogo, onCambio }) {
         <Plano respuestas={r} propuesta={p} especies={especies}/>
         {k === 0 && entendido && <p className="ayuda">{entendido}</p>}
 
-        <h2>Tus macetas</h2>
-        {estilosDisponibles(productos).length > 1 && <div className="dis-seg" style={{ marginBottom: 12 }}>{estilosDisponibles(productos).map((e) => <button key={e} aria-pressed={p.estilo === e} onClick={() => poner({ ...p, estilo: e })}>{ESTILOS[e]}</button>)}</div>}
+        <h2>Tus plantas</h2>
+        {estilosDisponibles(productos).length > 1 && p.conjuntos.some((x) => x.tamano !== 'tierra') && <div className="dis-seg" style={{ marginBottom: 12 }}>{estilosDisponibles(productos).map((e) => <button key={e} aria-pressed={p.estilo === e} onClick={() => poner({ ...p, estilo: e })}>{ESTILOS[e]}</button>)}</div>}
         {p.conjuntos.map((x, i) => (
           <section className="dis-conj" key={i}>
             <header>
               <div className="dis-num" style={{ background: colorConjunto(x, especies) }}>{i + 1}</div>
-              <div>Maceta {TAMANOS[x.tamano].t.toLowerCase()}<small>{ZONAS[x.zona]}</small></div>
+              <div>{nombreConjunto(x.tamano)}<small>{ZONAS[x.zona]}</small></div>
               <div className="dis-paso">
                 <button aria-label={`Una menos del grupo ${i + 1}`} disabled={p.conjuntos.length === 1 && x.repeticiones === 1} onClick={() => repetir(i, x.repeticiones - 1)}>−</button>
                 <output aria-live="polite">{x.repeticiones}</output>
