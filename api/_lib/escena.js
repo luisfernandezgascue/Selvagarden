@@ -29,7 +29,7 @@ export function inventario(p, { especies, productos }) {
     const ancho = m?.largo_cm || m?.diametro_cm || TAMANOS[c.tamano].cm; const cuadrada = !!m?.largo_cm || m?.estilo === 'metal';
     const base = {
       grupo: i + 1, zona: c.zona, tierra: c.tamano === 'tierra', cuadrada, ancho: c.tamano === 'tierra' ? 150 : ancho, fondo: m?.ancho_cm || ancho, alto: c.tamano === 'tierra' ? 6 : m?.alto_cm || Math.round(ancho * 0.9),
-      color: COLOR[m?.color] || COLOR[m?.estilo] || '#EFEDE8', aspecto: c.tamano === 'tierra' ? 'planting bed directly in the ground, with mulch' : m?.visual || ASPECTO[m?.estilo] || 'plain round pot', luz: conLuz && !!m?.admite_luz,
+      color: m?.tono || COLOR[m?.color] || COLOR[m?.estilo] || '#EFEDE8', foto: m?.imagen_url || null, sku: m?.sku || null, aspecto: c.tamano === 'tierra' ? 'planting bed directly in the ground, with mulch' : m?.visual || ASPECTO[m?.estilo] || 'plain round pot', luz: conLuz && !!m?.admite_luz,
       plantas: c.plantas.map((x) => { const e = especies.find((y) => y.slug === x.especie); return { slug: x.especie, n: x.unidades, nombre: e ? `${e.botanico}` : x.especie, alto: ALTO_PLANTA[e?.tamano || 1], color: FLOR[x.especie] || '#5C8A4A' }; }),
     };
     return Array.from({ length: c.repeticiones }, (_, k) => ({ ...base, id: `${i + 1}${String.fromCharCode(97 + k)}` }));
@@ -64,7 +64,7 @@ For each photo, list the containers that would be seen in it and the box of the 
 - They stand on the floor, never on a parapet, ledge, table or furniture. y2 is where it touches the floor.
 - True scale with perspective: a chair seat is 45 cm high, a table 74 cm, a parapet or railing 90 to 110 cm, a door 205 cm. The far ones look smaller.
 - Do not cover furniture, doors or plants that are already there; use the free floor. Boxes do not overlap each other.
-- Spread them over the whole space. Decide first where each container stands in the real space, then where each photo sees it. If two photos show the same corner, the same container appears in both; never put one container in two different places. Leave out of a photo what that angle does not show.
+- Use the whole length of the space, near, middle and far, instead of piling them up at the far end: when there is free floor close to the camera, put some there, where they are clearly seen. The wanted zones are a guide; move a container to the nearest free spot if its zone is full or out of sight. Decide first where each container stands in the real space, then where each photo sees it. If two photos show the same corner, the same container appears in both; never put one container in two different places. Leave out of a photo what that angle does not show.
 - Every container must appear in at least one photo if any photo shows a suitable free spot.
 "existentes": plants, pots and furniture already in that photo, in a few words. "es_espacio": false if the photo is not an outdoor space.`;
   const s = objeto({ fotos: lista(objeto({ foto: num, es_espacio: { type: 'boolean' }, existentes: txt, recipientes: lista(objeto({ id: txt, x1: num, y1: num, x2: num, y2: num })) })) });
@@ -97,23 +97,41 @@ export async function maqueta(foto, inv, colocados) {
 }
 
 /** Lo que se le pide al generador sobre la maqueta. Va en inglés porque así sigue mejor las medidas. */
-export function pedido(p, r, inv, colocados, existentes, noche, correccion) {
+export function pedido(p, r, inv, colocados, existentes, noche, correccion, muestras = []) {
   const aqui = [...colocados].sort((a, b) => a.x1 - b.x1).map((c) => ({ c, x: inv.find((y) => y.id === c.id) })); const conLuz = aqui.some(({ x }) => x.luz);
-  return `This is a real photo of an outdoor space on which ${aqui.length} flat, cartoon-like mock-up${aqui.length === 1 ? ' of a planted container has' : 's of planted containers have'} been drawn. Turn the result into one photorealistic photo.
+  const muestra = (x) => { const n = muestras.indexOf(x.sku); return n < 0 ? '' : ` (the pot of sample ${n + 1})`; };
+  return `${muestras.length ? 'The first image' : 'This'} is a real photo of an outdoor space on which ${aqui.length} flat, cartoon-like mock-up${aqui.length === 1 ? ' of a planted container has' : 's of planted containers have'} been drawn. Turn the result into one photorealistic photo.
 
 Replace each mock-up with the real thing, in exactly the same place and at the same size, standing on the floor. From left to right:
-${aqui.map(({ c, x }, i) => `${i + 1}. At ${Math.round((c.x1 + c.x2) / 20)}% from the left and ${Math.round(c.y2 / 10)}% from the top: ${x.aspecto}, ${medida(x)}, planted with ${plantas(x)}${x.luz ? ', with a slim warm white LED strip along its lower edge' : ''}.`).join('\n')}
+${aqui.map(({ c, x }, i) => `${i + 1}. At ${Math.round((c.x1 + c.x2) / 20)}% from the left and ${Math.round(c.y2 / 10)}% from the top: ${x.aspecto}${muestra(x)}, ${medida(x)}, planted with ${plantas(x)}${x.luz ? ', with a slim warm white LED strip along its lower edge' : ''}.`).join('\n')}
 
-There must be exactly ${aqui.length} new container${aqui.length === 1 ? '' : 's'}. Do not add any other pot, plant or object anywhere, and nothing new on parapets, ledges, tables or walls.${p.suelo ? `\nAlso cover ${p.suelo.m2 >= superficie(r) * 0.85 ? 'the whole floor' : `part of the floor (about ${p.suelo.m2} of ${superficie(r)} square metres)`} with ${SUELO[p.suelo.tipo]}.` : '\nKeep the floor exactly as it is.'}
+${muestras.length ? `The second image is only a sample sheet with the real pots on sale, numbered. Copy the shape, colour and texture of each pot from it, but nothing else: not its background, its plants or its numbers.\n\n` : ''}There must be exactly ${aqui.length} new container${aqui.length === 1 ? '' : 's'}. Do not add any other pot, plant or object anywhere, and nothing new on parapets, ledges, tables or walls.${p.suelo ? `\nAlso cover ${p.suelo.m2 >= superficie(r) * 0.85 ? 'the whole floor' : `part of the floor (about ${p.suelo.m2} of ${superficie(r)} square metres)`} with ${SUELO[p.suelo.tipo]}.` : '\nKeep the floor exactly as it is.'}
 Everything else stays exactly as in the photo: camera, framing, walls, ceiling, awning, railing, furniture, doors, views and what was already there${existentes ? ` (${existentes.slice(0, 200)})` : ''}. If there are people or pets, leave them as they are, and do not add any. No text or logos.
 ${noche ? `Change the light to dusk, just after sunset.${conLuz ? ' The LED strips are on, with a gentle warm glow.' : ''}` : 'Keep the same light and weather.'} No trace of the flat mock-ups may remain: real materials, real leaves, correct shadows and contact with the floor.${correccion ? `\n\nImportant, a previous attempt got this wrong: ${correccion.slice(0, 400)}` : ''}`;
 }
 
 /** Cuenta lo que ha salido y lo compara con lo que tenía que salir. */
-export async function comprobar(antes, despues, inv, colocados) {
+export async function comprobar(antes, despues, inv, colocados, suelo) {
   const s = objeto({ nuevos: num, sobran: num, faltan: num, maceta_distinta: num, encima_de_algo: num, quitado: { type: 'boolean' }, correccion: txt });
   const x = await claude([imagen(antes), imagen(despues), { type: 'text', text: `The first image is a photo of an outdoor space. The second should be the same photo with exactly ${colocados.length} new planted containers standing on the floor:
 ${colocados.map((c) => { const y = inv.find((z) => z.id === c.id); return `- near x ${Math.round((c.x1 + c.x2) / 20)}%, y ${Math.round(c.y2 / 10)}%: ${y.aspecto}, planted with ${plantas(y)}`; }).join('\n')}
+${suelo ? `The floor is also meant to change to ${SUELO[suelo.tipo]}: that is correct, ignore it.` : 'The floor should not change.'}
 Compare them carefully. "nuevos": how many containers are in the second and not in the first. "sobran": new containers that are not on the list. "faltan": containers on the list that are missing. "maceta_distinta": containers with a clearly different shape or colour from the list. "encima_de_algo": new containers standing on a parapet, table or furniture. "quitado": true if furniture, plants or parts of the building have disappeared. "correccion": one or two sentences in English telling an image editor what to fix, or empty if it is right.` }], s, 2000);
   return { ...x, fallos: x.sobran + x.faltan + x.encima_de_algo + x.maceta_distinta * 0.5 + (x.quitado ? 1 : 0) };
+}
+
+/** Hoja con las fotos de las macetas elegidas, numeradas, para que el generador copie las de verdad. */
+export async function muestrario(inv) {
+  const vistas = [...new Map(inv.filter((x) => x.foto && x.sku).map((x) => [x.sku, x.foto]))].slice(0, 6); const L = 360;
+  const fotos = (await Promise.all(vistas.map(async ([sku, url]) => {
+    try {
+      const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(6000) }); if (!res.ok) return null;
+      return { sku, img: await sharp(Buffer.from(await res.arrayBuffer())).resize(L, L, { fit: 'contain', background: '#fff' }).flatten({ background: '#fff' }).toBuffer() };
+    } catch { return null; }
+  }))).filter(Boolean);
+  if (!fotos.length) return null;
+  const nums = fotos.map((_, i) => `<circle cx="${i * L + 34}" cy="34" r="24" fill="#111"/><text x="${i * L + 34}" y="44" font-size="28" font-family="sans-serif" text-anchor="middle" fill="#fff">${i + 1}</text>`).join('');
+  const hoja = await sharp({ create: { width: L * fotos.length, height: L, channels: 3, background: '#fff' } })
+    .composite([...fotos.map((f, i) => ({ input: f.img, left: i * L, top: 0 })), { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${L * fotos.length}" height="${L}">${nums}</svg>`) }]).jpeg({ quality: 88 }).toBuffer();
+  return { skus: fotos.map((f) => f.sku), hoja: hoja.toString('base64') };
 }

@@ -4,13 +4,13 @@ import { coste } from './gasto.js';
 
 export const MODELO_IMAGEN = process.env.IMAGEN_MODELO || 'microsoft/mai-image-2.7-flash';
 
-/** Edita una foto según el texto. Devuelve un JPEG y lo que ha costado. */
-export async function crearImagen(texto, foto, token) {
+/** Edita la primera foto según el texto; las demás son de referencia. Devuelve un JPEG y lo que ha costado. */
+export async function crearImagen(texto, fotos, token) {
   const res = await fetch('https://ai-gateway.vercel.sh/v1/images/edits', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(90_000),
-    body: JSON.stringify({ model: MODELO_IMAGEN, prompt: texto, images: [{ image_url: `data:image/jpeg;base64,${foto}` }] }),
+    body: JSON.stringify({ model: MODELO_IMAGEN, prompt: texto, images: [fotos].flat().map((f) => ({ image_url: `data:image/jpeg;base64,${f}` })) }),
   });
   const data = await res.json().catch(() => ({}));
   const base64 = data.data?.[0]?.b64_json;
