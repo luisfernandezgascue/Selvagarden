@@ -4,6 +4,7 @@ import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { fetchProductWithCare } from '../lib/db';
+import { prepararFoto } from '../lib/foto';
 
 const REMINDERS_KEY = 'selva_reminders';
 
@@ -203,18 +204,26 @@ function DiagnosticarTab() {
   const { customer } = useCustomer();
   const fileRef = useRef();
   const [preview, setPreview] = useState(null);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  function handleFile(e) {
+  async function handleFile(e) {
     const file = e.target.files?.[0];
+    e.target.value = ''; // permite volver a elegir la misma foto
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreview({ src: ev.target.result, file });
-    reader.readAsDataURL(file);
+    setPreview(null);
     setResult(null);
     setError(null);
+    setPreparing(true);
+    try {
+      setPreview({ src: await prepararFoto(file) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function handleDiagnose() {
@@ -223,13 +232,12 @@ function DiagnosticarTab() {
     setError(null);
     try {
       const base64 = preview.src.split(',')[1];
-      const mimeType = preview.file.type || 'image/jpeg';
       const res = await fetch('/api/diagnose', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Error en el diagnóstico');
       setResult(data.result || data.diagnosis);
     } catch (e) {
@@ -250,9 +258,10 @@ function DiagnosticarTab() {
         <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }}/>
         <button
           onClick={() => fileRef.current?.click()}
+          disabled={preparing || loading}
           style={{ background: '#F0FAF5', color: '#2D5A3D', border: '1.5px dashed #A8D5B5', borderRadius: 12, padding: '14px 24px', fontSize: 13, fontWeight: 600, width: '100%' }}
         >
-          {preview ? 'Cambiar foto' : 'Subir foto de tu planta'}
+          {preparing ? 'Preparando la foto…' : preview ? 'Cambiar foto' : 'Subir foto de tu planta'}
         </button>
       </div>
 
@@ -293,18 +302,26 @@ function DiagnosticarTab() {
 function InspiracionTab() {
   const fileRef = useRef();
   const [preview, setPreview] = useState(null);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  function handleFile(e) {
+  async function handleFile(e) {
     const file = e.target.files?.[0];
+    e.target.value = ''; // permite volver a elegir la misma foto
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreview({ src: ev.target.result, file });
-    reader.readAsDataURL(file);
+    setPreview(null);
     setResult(null);
     setError(null);
+    setPreparing(true);
+    try {
+      setPreview({ src: await prepararFoto(file) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function handleAnalyze() {
@@ -313,13 +330,12 @@ function InspiracionTab() {
     setError(null);
     try {
       const base64 = preview.src.split(',')[1];
-      const mimeType = preview.file.type || 'image/jpeg';
       const res = await fetch('/api/ramo-inspiration', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Error en el análisis');
       setResult(data.result || data.analysis);
     } catch (e) {
@@ -342,9 +358,10 @@ function InspiracionTab() {
         <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }}/>
         <button
           onClick={() => fileRef.current?.click()}
+          disabled={preparing || loading}
           style={{ background: '#FBF6ED', color: '#B8956A', border: '1.5px dashed rgba(184,149,106,0.4)', borderRadius: 12, padding: '14px 24px', fontSize: 13, fontWeight: 600, width: '100%' }}
         >
-          {preview ? 'Cambiar foto' : 'Subir foto de inspiración'}
+          {preparing ? 'Preparando la foto…' : preview ? 'Cambiar foto' : 'Subir foto de inspiración'}
         </button>
       </div>
 
