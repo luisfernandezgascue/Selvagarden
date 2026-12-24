@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
   const { imageBase64, mimeType = 'image/jpeg' } = req.body || {};
 
-  const systemPrompt = `Eres el florista experto de Selva Garden. Analiza este ramo floral e identifica: 1) Flores principales, 2) Follaje y complementos, 3) Estilo del arreglo, 4) Precio estimado en euros en España, 5) Si podemos hacerlo. Responde en espanol. Max 150 palabras.`;
+  const systemPrompt = `Eres el florista experto de Selva Garden. Analiza este ramo floral e identifica: 1) Flores principales, 2) Follaje y complementos, 3) Estilo del arreglo, 4) Precio estimado en euros en España, 5) Si podemos hacerlo. Responde en espanol. Max 150 palabras. Escribe en texto plano, sin Markdown: nada de asteriscos ni almohadillas.`;
 
   try {
     const messages = imageBase64
@@ -53,7 +53,9 @@ export default async function handler(req, res) {
 
     const data = await response.json();
     // La respuesta puede empezar con bloques de razonamiento: se leen solo los de texto.
-    const result = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    // La app la muestra como texto plano, así que se quitan las marcas de Markdown.
+    const result = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
+      .replace(/\*+/g, '').replace(/^#+ /gm, '').trim();
     if (!result) {
       console.error('[ramo-inspiration] Respuesta sin texto', MODEL, data.stop_reason);
       return res.status(502).json({ error: MENSAJE_ERROR });
