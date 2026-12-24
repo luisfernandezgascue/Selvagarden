@@ -57,10 +57,10 @@ function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
     return cambiar({ [q.id]: sola ? [v] : [...ya.filter((x) => !solas.includes(x)), v] });
   };
   async function anadirFotos(e) {
-    const elegidas = [...(e.target.files || [])].slice(0, MAX_FOTOS - fotos.length); e.target.value = '';
+    const todas = [...(e.target.files || [])]; const elegidas = todas.slice(0, MAX_FOTOS - fotos.length); e.target.value = '';
     if (!elegidas.length) return;
     setError(''); setLeyendo(true);
-    try { for (const f of elegidas) { const src = await prepararFoto(f, 1400, 1_100_000); setFotos((l) => [...l, src].slice(0, MAX_FOTOS)); } } catch (err) { setError(err.message); }
+    try { for (const f of elegidas) { const src = await prepararFoto(f, 1400, 950_000); setFotos((l) => [...l, src].slice(0, MAX_FOTOS)); } if (todas.length > elegidas.length) setError(`Caben ${MAX_FOTOS} fotos: nos quedamos con las primeras. Puedes quitar una y poner otra.`); } catch (err) { setError(err.message); }
     setLeyendo(false);
   }
   return (
@@ -93,13 +93,13 @@ function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
       {q.id === 'sol' && <><label>¿Hay edificios, toldos o árboles delante?</label><div className="dis-seg">{q.sombras.map((s) => <button type="button" key={s.v} aria-pressed={(r.sol?.sombra || 'nada') === s.v} onClick={() => cambiar({ sol: { ...r.sol, sombra: s.v } })}>{s.t}</button>)}</div></>}
 
       {q.id === 'fotos' && <>
-        <div className="dis-fotos">
+        <div className={`dis-fotos${fotos.length ? '' : ' vacio'}`}>
           {fotos.map((f, i) => <div key={i}><img src={f} alt={`Foto ${i + 1} de tu espacio`}/><button type="button" className="quitar" aria-label={`Quitar la foto ${i + 1}`} onClick={() => setFotos((l) => l.filter((_, k) => k !== i))}><Icon.Close size={14}/></button></div>)}
-          {fotos.length < MAX_FOTOS && <button type="button" className="poner" disabled={leyendo} onClick={() => entrada.current?.click()}><Icon.Camera size={24}/>{leyendo ? 'Un momento…' : 'Añadir foto'}</button>}
+          {fotos.length < MAX_FOTOS && <button type="button" className="poner" disabled={leyendo} onClick={() => entrada.current?.click()}><Icon.Camera size={24}/>{leyendo ? 'Un momento…' : fotos.length ? `Añadir otra (${fotos.length} de ${MAX_FOTOS})` : 'Añadir fotos de tu espacio'}</button>}
         </div>
         <input ref={entrada} type="file" accept="image/*" multiple onChange={anadirFotos} style={{ display: 'none' }}/>
         {error && <p className="dis-error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
-        <p className="ayuda">Mejor una general desde la puerta y otra desde el fondo.</p>
+        <p className="ayuda">{fotos.length >= MAX_FOTOS ? `Ya están las ${MAX_FOTOS}. Quita una si quieres cambiarla.` : 'Mejor una general desde la puerta, otra desde el fondo y las esquinas.'}</p>
         <label htmlFor="notas">¿Algo que quieras conservar o que no soportes?</label>
         <textarea id="notas" rows={3} maxLength={300} placeholder="Por ejemplo: la mesa se queda, y nada de geranios" value={r.notas || ''} onChange={(e) => cambiar({ notas: e.target.value })}/>
       </>}
@@ -249,7 +249,7 @@ export default function Disena({ onClose }) {
         {fase === 'inicio' && <>
           <div className="dis-cuerpo">
             <h1 style={{ fontSize: 40 }}>Diseña tu espacio</h1>
-            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín. Te damos tres propuestas con plantas que aguantan ahí, el plano y lo que cuesta cada una.</p>
+            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín y añade hasta 4 fotos. Te damos tres propuestas con plantas que aguantan ahí, el plano y lo que cuesta cada una.</p>
             {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
             {guardados.length > 0 && <><h2>Tus diseños</h2>{guardados.map((d) => { const s = resumirRespuestas(d.respuestas); return <button className="dis-guardado" key={d.id} disabled={!catalogo} onClick={() => { setDiseno(d); setFase('resultado'); }}><span style={{ flex: 1 }}>{s.espacio} de {s.medidas}<small>{[d.respuestas.lugar.municipio, new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}</small></span><Icon.Chevron size={16}/></button>; })}</>}
             {!guardados.length && <Plano respuestas={{ medidas: { largo: 6, fondo: 3.4 }, uso: ['comer'], sol: { mira: 'este' } }}
