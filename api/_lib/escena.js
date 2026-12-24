@@ -37,7 +37,5 @@ Add only what is on this list, at true scale. The space is ${r.medidas.largo} m 
 ${lineas.join('\n')}
 
 ${noche ? `Change the light to dusk, just after sunset, with a soft blue sky.${conLuz ? ' The LED strips are on and give a gentle warm glow on the floor and the leaves.' : ' Only the light already present in the photo.'}` : 'Keep the same daylight, weather and shadows direction as the photo.'}
-Plants look healthy and real, as they would one season after planting: not overgrown, no plants that are not on the list. Photorealistic, with matching perspective, shadows and contact with the floor.
-
-If the photo does not show an outdoor space such as a terrace, balcony, patio, rooftop or garden, do not create an image: answer only with the word NO.`;
+Plants look healthy and real, as they would one season after planting: not overgrown, no plants that are not on the list. Photorealistic, with matching perspective, shadows and contact with the floor.`;
 }

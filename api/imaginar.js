@@ -9,30 +9,30 @@ import { huella, IMAGENES_POR_DISENO, MAX_FOTOS } from '../src/lib/diseno.js';
 
 export const config = { maxDuration: 120 };
 
-const MODELO = process.env.IMAGEN_MODELO || 'google/gemini-nano-banana-3';
+const MODELO = process.env.IMAGEN_MODELO || 'microsoft/mai-image-2.7-flash';
 const POR_DISENO = Number(process.env.IMAGENES_POR_DISENO) || IMAGENES_POR_DISENO;
 const AL_DIA = Number(process.env.IMAGENES_AL_DIA) || 100; // tope de gasto de toda la tienda
 const ERROR = 'Ahora mismo no podemos crear la imagen. No se ha gastado: inténtalo de nuevo en un rato.';
-const NO_ES_ESPACIO = 'En esta foto no reconozco una terraza, un balcón o un jardín. Prueba con otra.';
+const FOTO_NO = 'Esta foto no se puede usar. Prueba con otra de tu espacio, mejor sin personas.';
 const FOTO_MAX = 1_600_000;
 
 /** Pide la imagen por la pasarela de Vercel, que se identifica sola: no hace falta otra clave. */
 export async function crearImagen(texto, foto, token) {
-  const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+  const res = await fetch('https://ai-gateway.vercel.sh/v1/images/edits', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(100_000),
-    body: JSON.stringify({
-      model: MODELO, modalities: ['text', 'image'], stream: false,
-      messages: [{ role: 'user', content: [{ type: 'text', text: texto }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${foto}` } }] }],
-    }),
+    body: JSON.stringify({ model: MODELO, prompt: texto, output_format: 'jpeg', images: [{ image_url: `data:image/jpeg;base64,${foto}` }] }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Imagen ${res.status}: ${data.error?.type || ''} ${data.error?.message || ''}`);
-  const m = data.choices?.[0]?.message;
-  const [, tipo, base64] = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/s.exec(m?.images?.[0]?.image_url?.url || '') || [];
-  if (!base64) { const e = new Error(`Sin imagen: ${String(m?.content || '').slice(0, 120)}`); e.noEsEspacio = /^\W*no\b/i.test(m?.content || ''); throw e; }
-  return { tipo, datos: Buffer.from(base64, 'base64') };
+  const base64 = data.data?.[0]?.b64_json;
+  if (!res.ok || !base64) {
+    const e = new Error(`Imagen ${res.status}: ${data.error?.type || ''} ${data.error?.message || 'sin imagen'}`);
+    e.foto = res.status === 400 || res.status === 422; // la ha rechazado el filtro o no se entiende
+    throw e;
+  }
+  const datos = Buffer.from(base64, 'base64');
+  return { tipo: datos[0] === 0x89 ? 'image/png' : datos[0] === 0x52 ? 'image/webp' : 'image/jpeg', datos };
 }
 
 export default async function handler(req, res) {
@@ -84,6 +84,6 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error('[imaginar]', e.message);
     await supabase.from('diseno_imagenes').update({ estado: 'error' }).eq('id', id);
-    return res.status(e.noEsEspacio ? 422 : 502).json({ error: e.noEsEspacio ? NO_ES_ESPACIO : ERROR });
+    return res.status(e.foto ? 422 : 502).json({ error: e.foto ? FOTO_NO : ERROR });
   }
 }
