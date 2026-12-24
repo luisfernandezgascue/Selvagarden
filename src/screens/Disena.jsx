@@ -10,7 +10,7 @@ import {
   PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
   especiesPosibles, estilosDisponibles, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
 } from '../lib/diseno';
-import Plano, { colorConjunto } from './Plano';
+import Plano, { colorGrupo } from './Plano';
 
 const BORRADOR = 'selva_diseno_borrador';
 const VACIO = { medidas: { largo: 4, fondo: 2 }, lugar: {}, sol: { sombra: 'nada' } };
@@ -113,7 +113,7 @@ function Resultado({ diseno, catalogo, onCambio }) {
   const { especies, productos } = catalogo; const r = diseno.respuestas; const { propuestas, entendido } = diseno.resultado;
   const cuentas = useMemo(() => propuestas.map((p) => calcular(p, productos, especies)), [propuestas, productos, especies]);
   const posibles = useMemo(() => especiesPosibles(r, especies, productos), [r, especies, productos]);
-  const p = propuestas[k]; const c = cuentas[k]; const pagar = (n) => n * (1 - discount / 100);
+  const p = propuestas[k]; const c = cuentas[k]; const pagar = (n) => Math.round(n * (100 - discount) + 1e-6) / 100; // mismo redondeo que el carrito
   const especie = (s) => especies.find((e) => e.slug === s);
   const riego = productos.find((x) => x.tipo === 'riego'); const lleno = cuantasMacetas(p) >= maxMacetas(r);
 
@@ -135,7 +135,7 @@ function Resultado({ diseno, catalogo, onCambio }) {
       <div className="dis-cuerpo" ref={arriba} style={{ paddingTop: 4 }} role="tabpanel">
         <h1>{p.titulo}</h1>
         <p className="ayuda">{p.idea}</p>
-        <Plano respuestas={r} propuesta={p} especies={especies}/>
+        <Plano respuestas={r} propuesta={p}/>
         {k === 0 && entendido && <p className="ayuda">{entendido}</p>}
 
         <h2>Tus plantas</h2>
@@ -143,7 +143,7 @@ function Resultado({ diseno, catalogo, onCambio }) {
         {p.conjuntos.map((x, i) => (
           <section className="dis-conj" key={i}>
             <header>
-              <div className="dis-num" style={{ background: colorConjunto(x, especies) }}>{i + 1}</div>
+              <div className="dis-num" style={{ background: colorGrupo(i) }}>{i + 1}</div>
               <div>{nombreConjunto(x.tamano)}<small>{ZONAS[x.zona]}</small></div>
               <div className="dis-paso">
                 <button aria-label={`Una menos del grupo ${i + 1}`} disabled={p.conjuntos.length === 1 && x.repeticiones === 1} onClick={() => repetir(i, x.repeticiones - 1)}>−</button>
@@ -194,7 +194,7 @@ const PENSANDO = ['Mirando la luz y el clima de tu zona…', 'Eligiendo plantas 
 
 export default function Disena({ onClose }) {
   const { customer } = useCustomer();
-  const [borrador] = useState(leerBorrador);
+  const [borrador, setBorrador] = useState(leerBorrador);
   const [fase, setFase] = useState('inicio'); // inicio | preguntas | repaso | pensando | resultado
   const [paso, setPaso] = useState(0);
   const [aRepaso, setARepaso] = useState(false);
@@ -227,7 +227,7 @@ export default function Disena({ onClose }) {
     setError('');
     let limpio; try { limpio = validarRespuestas(r); } catch (e) { setError(e.message); return; }
     setFase('pensando');
-    try { const d = await pedirDiseno(limpio, fotos); setDiseno(d); guardarBorrador(null); setFase('resultado'); } catch (e) { setError(e.message); setFase('repaso'); }
+    try { const d = await pedirDiseno(limpio, fotos); setDiseno(d); guardarBorrador(null); setBorrador(null); setFase('resultado'); } catch (e) { setError(e.message); setFase('repaso'); }
   }
   function cambiarResultado(resultado) {
     setDiseno((d) => ({ ...d, resultado }));
@@ -250,15 +250,15 @@ export default function Disena({ onClose }) {
           <div className="dis-cuerpo">
             <h1 style={{ fontSize: 40 }}>Diseña tu espacio</h1>
             <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín. Te damos tres propuestas con plantas que aguantan ahí, el plano y lo que cuesta cada una.</p>
-            <Plano respuestas={{ medidas: { largo: 6, fondo: 3.4 }, uso: ['comer'], sol: { mira: 'este' } }} especies={[{ slug: 'a', tamano: 3, funciones: ['arbol'] }, { slug: 'b', tamano: 1, funciones: ['aromatica'] }, { slug: 'c', tamano: 1, funciones: ['flor'] }]}
-              propuesta={{ conjuntos: [{ zona: 'esquinas', tamano: 'grande', repeticiones: 2, plantas: [{ especie: 'a' }] }, { zona: 'borde', tamano: 'mediana', repeticiones: 4, plantas: [{ especie: 'b' }] }, { zona: 'casa', tamano: 'mediana', repeticiones: 2, plantas: [{ especie: 'c' }] }] }}/>
             {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
             {guardados.length > 0 && <><h2>Tus diseños</h2>{guardados.map((d) => { const s = resumirRespuestas(d.respuestas); return <button className="dis-guardado" key={d.id} disabled={!catalogo} onClick={() => { setDiseno(d); setFase('resultado'); }}><span style={{ flex: 1 }}>{s.espacio} de {s.medidas}<small>{[d.respuestas.lugar.municipio, new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}</small></span><Icon.Chevron size={16}/></button>; })}</>}
+            {!guardados.length && <Plano respuestas={{ medidas: { largo: 6, fondo: 3.4 }, uso: ['comer'], sol: { mira: 'este' } }}
+              propuesta={{ conjuntos: [{ zona: 'esquinas', tamano: 'grande', repeticiones: 2, plantas: [{ especie: 'a' }] }, { zona: 'borde', tamano: 'mediana', repeticiones: 4, plantas: [{ especie: 'b' }] }, { zona: 'casa', tamano: 'mediana', repeticiones: 2, plantas: [{ especie: 'c' }] }] }}/>}
           </div>
           <div className="dis-pie">
             {borrador?.paso > 0
               ? <><button className="principal" onClick={() => irA(Math.min(borrador.paso, PREGUNTAS.length - 1))}>Seguir donde lo dejé</button><button className="suave" onClick={nuevo}>Empezar de cero</button></>
-              : <button className="principal" onClick={nuevo}>Empezar</button>}
+              : <button className="principal" onClick={nuevo}>{guardados.length ? 'Hacer otro diseño' : 'Empezar'}</button>}
           </div>
         </>}
 

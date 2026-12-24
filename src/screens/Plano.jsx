@@ -1,10 +1,8 @@
 import { TAMANOS } from '../lib/diseno';
 
-const COLOR = { arbol: '#2D5A3D', trepadora: '#4F8A63', seto: '#456B4F', huerto: '#B5822A', aromatica: '#7A7FA8', flor: '#B4553C', verde: '#5C8A57', tapizante: '#8A9A5B' };
-export function colorConjunto(c, especies) {
-  const mayor = [...c.plantas].map((p) => especies.find((e) => e.slug === p.especie)).filter(Boolean).sort((a, b) => b.tamano - a.tamano)[0];
-  return COLOR[mayor?.funciones[0]] || COLOR.verde;
-}
+// Un color por grupo, el mismo en el plano y en la lista.
+const COLORES = ['#2D5A3D', '#B4553C', '#9A6B1F', '#6B6FA0', '#3F7F86', '#8A4B6B', '#6E7B3A'];
+export const colorGrupo = (i) => COLORES[i % COLORES.length];
 
 /** Reparte las macetas por zonas. Arriba, la barandilla o la valla; abajo, la casa. */
 export function colocar(conjuntos, W, H, escala) {
@@ -24,7 +22,7 @@ export function colocar(conjuntos, W, H, escala) {
   return sale;
 }
 
-export default function Plano({ respuestas: r, propuesta, especies = [] }) {
+export default function Plano({ respuestas: r, propuesta }) {
   const W = 340; const { largo, fondo } = r.medidas;
   const H = Math.round(Math.min(300, Math.max(130, (W * fondo) / largo)));
   const conjuntos = propuesta?.conjuntos || [];
@@ -50,8 +48,11 @@ export default function Plano({ respuestas: r, propuesta, especies = [] }) {
       {mesa && <g><rect x={W / 2 - 27} y={H / 2 - 17} width="54" height="34" rx="6" fill="#EADFC9" stroke="#C9B48E"/>{[-1, 1].flatMap((s) => [-14, 14].map((x) => <rect key={`${s}${x}`} x={W / 2 + x - 7} y={H / 2 + s * 25 - 5} width="14" height="10" rx="4" fill="#EADFC9" stroke="#C9B48E"/>))}</g>}
       {macetas.map((o, k) => (
         <g key={k}>
-          <circle cx={o.x} cy={o.y + 1.5} r={o.r} fill="rgba(0,0,0,0.13)"/>
-          <circle cx={o.x} cy={o.y} r={o.r} fill={colorConjunto(conjuntos[o.i], especies)} stroke="#fff" strokeWidth="2"/>
+          <circle cx={o.x} cy={o.y + 2} r={o.r} fill="rgba(0,0,0,0.12)"/>
+          <g fill={colorGrupo(o.i)} stroke="#fff" strokeWidth="1.2">
+            {[0, 1, 2, 3, 4, 5, 6].map((h) => <circle key={h} cx={o.x + Math.cos((h * 2 * Math.PI) / 7) * o.r * 0.66} cy={o.y + Math.sin((h * 2 * Math.PI) / 7) * o.r * 0.66} r={o.r * 0.42}/>)}
+          </g>
+          <circle cx={o.x} cy={o.y} r={o.r * 0.7} fill={colorGrupo(o.i)}/>
           <text x={o.x} y={o.y + 4.5} textAnchor="middle" fontSize="13" fontWeight="600" fill="#fff">{o.i + 1}</text>
         </g>
       ))}

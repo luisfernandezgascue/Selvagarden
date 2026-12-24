@@ -18,6 +18,7 @@ test('no quedan restos de Caracas, teléfonos inventados ni precios en dólares'
 
 test('el cliente no ve códigos internos', () => {
   assert.equal(nombreProducto({ nombre: 'PALMA ARECA' }), 'Palma areca');
+  assert.equal(nombreProducto({ nombre: 'HERSTERA XL' }), 'Herstera XL');
   assert.equal(detalleProducto({ color: '00', talla: 'P17' }), 'Maceta de 17 cm');
   assert.equal(detalleProducto({ color: 'BL', talla: 'P27' }), 'Blanco · Maceta de 27 cm');
   assert.equal(detalleProducto({ color: 'RO', talla: 'ST' }), '');
