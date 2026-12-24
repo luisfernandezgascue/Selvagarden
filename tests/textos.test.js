@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { tituloWeb } from '../api/sync-product.js';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,4 +29,9 @@ test('los filtros salen de los productos: ninguno queda vacío', () => {
   const p = (slug, orden, familia) => ({ subfamily: { slug, nombre: slug, orden, family: { slug: familia } } });
   const lista = [p('follaje', 2, 'flores'), p('flores-cortadas', 1, 'flores'), p('flores-cortadas', 1, 'flores'), p('interior', 1, 'plantas'), {}];
   assert.deepEqual(subfamiliasDe(lista, 'flores').map((s) => s.slug), ['flores-cortadas', 'follaje']);
+});
+
+test('en la web, dos tamaños del mismo producto no se llaman igual', () => {
+  assert.equal(tituloWeb({ nombre: 'Jardinera Herstera Balcony', color: 'AN', talla: 'J80' }), 'Jardinera Herstera Balcony · Antracita · 80 cm');
+  assert.equal(tituloWeb({ nombre: 'Perejil', color: '00', talla: 'P12' }), 'Perejil · Maceta de 12 cm'); assert.equal(tituloWeb({ nombre: 'HERSTERA XL', color: 'GR', talla: 'P40' }), 'HERSTERA XL');
 });

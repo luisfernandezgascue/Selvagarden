@@ -395,4 +395,4 @@ a { text-decoration: none; }
 .jar-cifras div { background: #fff; border-radius: 16px; padding: 14px; } .jar-cifras b { display: block; font: 600 28px/1.1 var(--font-serif); color: var(--c-green-dark); font-variant-numeric: tabular-nums; } .jar-cifras span { font-size: 13px; line-height: 1.35; color: var(--c-gray); }
 .jar-gasto { background: #fff; border-radius: 18px; padding: 16px; } .jar-gasto > p b { font-size: 19px; }
 .jar-gasto .barra { height: 8px; border-radius: 99px; background: rgba(45,90,61,0.14); overflow: hidden; margin: 10px 0 2px; } .jar-gasto .barra div { height: 100%; background: var(--c-green-dark); border-radius: 99px; }
-.jar-gasto form > div { display: flex; gap: 8px; } .jar-gasto form button { flex-shrink: 0; min-height: 48px; padding: 0 20px; background: var(--c-green-dark); color: #fff; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.jar-gasto form button { width: 100%; min-height: 48px; margin-top: 14px; padding: 0 20px; background: var(--c-green-dark); color: #fff; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; }

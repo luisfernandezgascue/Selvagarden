@@ -1,6 +1,6 @@
 -- Productos que le faltaban a «Diseña tu espacio». Precios y proveedores PROVISIONALES: revisar antes de abrir.
--- Entran en la app; en Shopify quedan como borrador (en_web = false) y no van a Square (sync_pos = false).
--- Se aplica después de publicar la versión de sync-product.js que entiende «en_web».
+-- Entran en la app y en Shopify a la venta (decidido por Luis, 24 dic); no van a Square (sync_pos = false).
+-- Para retirar uno de la web sin quitarlo de la app: en_web = false.
 
 INSERT INTO public.product_subfamilies (family_id, codigo, nombre, activo, slug, orden)
 SELECT id, 'SL', 'Suelos', true, 'suelos', 90 FROM public.product_families WHERE codigo = '5';
@@ -47,7 +47,7 @@ INSERT INTO nuevos VALUES
 ('2-EX-2049-00-P12','EX','Tomate cherry','00','P12',3,'planta','tomate_cherry',NULL,12,NULL,NULL,NULL,NULL,NULL,NULL,false,NULL,'De mayo a octubre, con tutor y mucho sol.');
 
 INSERT INTO public.products (sku, nombre, descripcion, descripcion_editorial, subfamily_id, color, talla, precio_venta, tiene_comision, porcentaje_comision, stock, activo, sync_pos, en_web)
-SELECT n.sku, n.nombre, n.texto, n.texto, s.id, n.color, n.talla, n.precio, false, 0, 0, true, false, false
+SELECT n.sku, n.nombre, n.texto, n.texto, s.id, n.color, n.talla, n.precio, false, 0, 0, true, false, true
 FROM nuevos n JOIN public.product_subfamilies s ON s.codigo = n.sub
 JOIN public.product_families f ON f.id = s.family_id AND f.codigo = split_part(n.sku, '-', 1);
 

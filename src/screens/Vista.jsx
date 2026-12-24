@@ -95,7 +95,7 @@ export default function Vista({ diseno, p, conLuz, fotos, setFotos }) {
       {c.error && <p className="dis-error" role="alert" style={{ margin: '10px 0 0' }}>{c.error}</p>}
       {c.img && !c.creando && (
         <div className="vis-pie">
-          <p>{vieja ? 'Has cambiado el diseño: esta imagen es de antes.' : 'Recreación orientativa hecha con inteligencia artificial. Medidas, colores y plantas pueden variar.'}</p>
+          <p>{vieja ? 'Has cambiado el diseño: esta imagen es de antes.' : 'Recreación orientativa hecha con inteligencia artificial. Puede variar algo en medidas y cantidades: lo que vale es la lista.'}</p>
           <button aria-label="Compartir la imagen" onClick={() => compartir(c.img.url, p.titulo)}><Icon.Share size={19}/></button>
           <button aria-label="Borrar la imagen" onClick={() => borrar(c.img)}><Icon.Close size={17}/></button>
         </div>

@@ -27,7 +27,7 @@ export function describirEscena(p, r, { especies, productos }, noche) {
   const alto = (s) => ({ 1: '20-30 cm tall', 2: '50-70 cm tall', 3: '110-140 cm tall' }[especies.find((x) => x.slug === s)?.tamano] || '');
   const conLuz = p.luz && luces(p, productos).length > 0;
   const cuantas = p.conjuntos.filter((c) => c.tamano !== 'tierra').reduce((n, c) => n + c.repeticiones, 0);
-  const lineas = p.conjuntos.map((c) => `- ${c.repeticiones} x ${recipiente(c, c.estilo || p.estilo, productos)}; ${DONDE[c.zona]}. In each one: ${c.plantas.map((x) => `${x.unidades} ${nombre(x.especie)}, ${alto(x.especie)}`).join('; ')}.`);
+  const lineas = p.conjuntos.map((c) => `- ${c.repeticiones} x ${recipiente(c, c.estilo || p.estilo, productos)}; ${c.zona === 'esquinas' && c.repeticiones === 1 ? 'in one corner only' : DONDE[c.zona]}. In each one: ${c.plantas.map((x) => `${x.unidades} ${nombre(x.especie)}, ${alto(x.especie)}`).join('; ')}.`);
   if (p.suelo) lineas.push(`- Floor: about ${p.suelo.m2} of the ${superficie(r)} square metres covered with ${SUELO[p.suelo.tipo]}.`);
   if (conLuz) lineas.push('- A slim warm white LED strip (3000 K) along the lower edge of every steel planter.');
   return `Edit this photo of a real outdoor space so its owner can see a planting design already in place.

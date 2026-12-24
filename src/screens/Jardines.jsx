@@ -13,18 +13,21 @@ const pct = (a, b) => (b ? `${((a / b) * 100).toLocaleString('es-ES', { maximumF
 export default function Jardines({ onClose }) {
   const esteAnio = new Date().getFullYear();
   const [anio, setAnio] = useState(esteAnio); const [d, setD] = useState(null); const [error, setError] = useState('');
-  const [tope, setTope] = useState(''); const [aviso, setAviso] = useState('');
+  const [ajustes, setAjustes] = useState({ tope_anual: '', aviso_mensual: '' }); const [aviso, setAviso] = useState('');
   useEffect(() => {
     let vivo = true; setD(null); setError('');
-    supabase.rpc('resumen_disenos', { anio }).then(({ data, error: e }) => { if (!vivo) return; if (e) { console.error('[jardines]', e.message); setError('No hemos podido cargar los datos. Inténtalo de nuevo.'); } else { setD(data); setTope(String(data.tope)); } });
+    supabase.rpc('resumen_disenos', { anio }).then(({ data, error: e }) => { if (!vivo) return; if (e) { console.error('[jardines]', e.message); setError('No hemos podido cargar los datos. Inténtalo de nuevo.'); } else setD(data); });
     return () => { vivo = false; };
   }, [anio]);
 
-  async function guardarTope() {
-    const n = Number(tope.replace(',', '.')); if (!(n >= 0) || tope.trim() === '') { setAviso('Escribe un número.'); return; }
-    const { data, error: e } = await supabase.from('diseno_ajustes').update({ tope_anual: n }).eq('id', true).select('tope_anual');
+  useEffect(() => { supabase.from('diseno_ajustes').select('tope_anual, aviso_mensual').then(({ data }) => { if (data?.[0]) setAjustes({ tope_anual: String(data[0].tope_anual), aviso_mensual: String(data[0].aviso_mensual) }); }); }, []);
+
+  async function guardar() {
+    const nuevos = Object.fromEntries(Object.entries(ajustes).map(([k, v]) => [k, v.trim() === '' ? NaN : Number(v.replace(',', '.'))]));
+    if (Object.values(nuevos).some((n) => !(n >= 0))) { setAviso('Escribe un número en los dos.'); return; }
+    const { data, error: e } = await supabase.from('diseno_ajustes').update(nuevos).eq('id', true).select('tope_anual');
     if (e || !data?.length) { setAviso('No se ha podido guardar.'); return; }
-    setD((x) => ({ ...x, tope: n })); setAviso('Guardado.');
+    setD((x) => ({ ...x, tope: nuevos.tope_anual })); setAviso('Guardado.');
   }
 
   const parte = d ? Math.min(100, d.tope > 0 ? (d.coste / d.tope) * 100 : 100) : 0;
@@ -48,8 +51,10 @@ export default function Jardines({ onClose }) {
 
             <h2>Gasto de inteligencia artificial</h2>
             <div className="jar-gasto"><p><b>{dolares(d.coste)}</b> de {dolares(d.tope)}</p><div className="barra"><div style={{ width: `${parte}%`, background: parte >= 80 ? '#B4553C' : undefined }}/></div>
-              <p className="ayuda" style={{ fontSize: 13 }}>Te avisamos por email al 50, al 80 y al 100 %. Al llegar al tope no se crean más diseños ni imágenes.</p>
-              {anio === esteAnio && <form onSubmit={(e) => { e.preventDefault(); guardarTope(); }}><label htmlFor="tope">Tope al año, en dólares</label><div><input id="tope" type="text" inputMode="decimal" value={tope} onChange={(e) => { setTope(e.target.value); setAviso(''); }}/><button type="submit">Guardar</button></div>{aviso && <p className="ayuda" role="status">{aviso}</p>}</form>}
+              <p className="ayuda" style={{ fontSize: 13 }}>Te avisamos por email al 50, al 80 y al 100 % del tope, y si un mes pasas de lo que digas aquí. Solo el tope deja de crear diseños e imágenes.</p>
+              {anio === esteAnio && <form onSubmit={(e) => { e.preventDefault(); guardar(); }}>
+                {[['aviso_mensual', 'Avísame si en un mes paso de ($)'], ['tope_anual', 'Tope al año ($)']].map(([k, t]) => <div key={k}><label htmlFor={k}>{t}</label><input id={k} type="text" inputMode="decimal" value={ajustes[k]} onChange={(e) => { setAjustes((x) => ({ ...x, [k]: e.target.value })); setAviso(''); }}/></div>)}
+                <button type="submit">Guardar</button>{aviso && <p className="ayuda" role="status">{aviso}</p>}</form>}
             </div>
             {d.meses?.length > 0 && <div className="dis-lista" style={{ marginTop: 10 }}>{d.meses.map((m) => <div key={m.mes}><span>{MESES[m.mes - 1]}<small>{m.disenos} diseños · {m.imagenes} imágenes</small></span><b>{dolares(m.coste)}</b></div>)}</div>}
 
