@@ -105,22 +105,22 @@ export function pedido(p, r, inv, colocados, existentes, noche, correccion, mues
 Replace each mock-up with the real thing, in exactly the same place and at the same size, standing on the floor. From left to right:
 ${aqui.map(({ c, x }, i) => `${i + 1}. At ${Math.round((c.x1 + c.x2) / 20)}% from the left and ${Math.round(c.y2 / 10)}% from the top: ${x.aspecto}${muestra(x)}, ${medida(x)}, planted with ${plantas(x)}${x.luz ? ', with a slim warm white LED strip along its lower edge' : ''}.`).join('\n')}
 
-${muestras.length ? `The second image is only a sample sheet with the real pots on sale, numbered. Copy the shape, colour and texture of each pot from it, but nothing else: not its background, its plants or its numbers.\n\n` : ''}There must be exactly ${aqui.length} new container${aqui.length === 1 ? '' : 's'}. Do not add any other pot, plant or object anywhere, and nothing new on parapets, ledges, tables or walls.${p.suelo ? `\nAlso cover ${p.suelo.m2 >= superficie(r) * 0.85 ? 'the whole floor' : `part of the floor (about ${p.suelo.m2} of ${superficie(r)} square metres)`} with ${SUELO[p.suelo.tipo]}.` : '\nKeep the floor exactly as it is.'}
+${muestras.length ? `The second image is only a sample sheet with the real pots on sale, in a row: sample 1 is the leftmost. Copy the shape, colour and texture of each pot from it, but nothing else: not its background or its plants.\n\n` : ''}There must be exactly ${aqui.length} new container${aqui.length === 1 ? '' : 's'}. Do not add any other pot, plant or object anywhere, and nothing new on parapets, ledges, tables or walls.${p.suelo ? `\nAlso cover ${p.suelo.m2 >= superficie(r) * 0.85 ? 'the whole floor' : `part of the floor (about ${p.suelo.m2} of ${superficie(r)} square metres)`} with ${SUELO[p.suelo.tipo]}.` : '\nKeep the floor exactly as it is.'}
 Everything else stays exactly as in the photo: camera, framing, walls, ceiling, awning, railing, furniture, doors, views and what was already there${existentes ? ` (${existentes.slice(0, 200)})` : ''}. If there are people or pets, leave them as they are, and do not add any. No text or logos.
 ${noche ? `Change the light to dusk, just after sunset.${conLuz ? ' The LED strips are on, with a gentle warm glow.' : ''}` : 'Keep the same light and weather.'} No trace of the flat mock-ups may remain: real materials, real leaves, correct shadows and contact with the floor.${correccion ? `\n\nImportant, a previous attempt got this wrong: ${correccion.slice(0, 400)}` : ''}`;
 }
 
 /** Cuenta lo que ha salido y lo compara con lo que tenía que salir. */
-export async function comprobar(antes, despues, inv, colocados, suelo) {
+export async function comprobar(antes, despues, inv, colocados, suelo, noche) {
   const s = objeto({ nuevos: num, sobran: num, faltan: num, maceta_distinta: num, encima_de_algo: num, quitado: { type: 'boolean' }, correccion: txt });
   const x = await claude([imagen(antes), imagen(despues), { type: 'text', text: `The first image is a photo of an outdoor space. The second should be the same photo with exactly ${colocados.length} new planted containers standing on the floor:
 ${colocados.map((c) => { const y = inv.find((z) => z.id === c.id); return `- near x ${Math.round((c.x1 + c.x2) / 20)}%, y ${Math.round(c.y2 / 10)}%: ${y.aspecto}, planted with ${plantas(y)}`; }).join('\n')}
-${suelo ? `The floor is also meant to change to ${SUELO[suelo.tipo]}: that is correct, ignore it.` : 'The floor should not change.'}
+${suelo ? `The floor is also meant to change to ${SUELO[suelo.tipo]}: that is correct, ignore it.` : 'The floor should not change.'}${noche ? ' The light is meant to change to dusk, with lamps and LED strips on: that is correct, ignore it.' : ''}
 Compare them carefully. "nuevos": how many containers are in the second and not in the first. "sobran": new containers that are not on the list. "faltan": containers on the list that are missing. "maceta_distinta": containers with a clearly different shape or colour from the list. "encima_de_algo": new containers standing on a parapet, table or furniture. "quitado": true if furniture, plants or parts of the building have disappeared. "correccion": one or two sentences in English telling an image editor what to fix, or empty if it is right.` }], s, 2000);
   return { ...x, fallos: x.sobran + x.faltan + x.encima_de_algo + x.maceta_distinta * 0.5 + (x.quitado ? 1 : 0) };
 }
 
-/** Hoja con las fotos de las macetas elegidas, numeradas, para que el generador copie las de verdad. */
+/** Hoja con las fotos de las macetas elegidas, en fila, para que el generador copie las de verdad. */
 export async function muestrario(inv) {
   const vistas = [...new Map(inv.filter((x) => x.foto && x.sku).map((x) => [x.sku, x.foto]))].slice(0, 6); const L = 360;
   const fotos = (await Promise.all(vistas.map(async ([sku, url]) => {
@@ -130,8 +130,9 @@ export async function muestrario(inv) {
     } catch { return null; }
   }))).filter(Boolean);
   if (!fotos.length) return null;
-  const nums = fotos.map((_, i) => `<circle cx="${i * L + 34}" cy="34" r="24" fill="#111"/><text x="${i * L + 34}" y="44" font-size="28" font-family="sans-serif" text-anchor="middle" fill="#fff">${i + 1}</text>`).join('');
-  const hoja = await sharp({ create: { width: L * fotos.length, height: L, channels: 3, background: '#fff' } })
-    .composite([...fotos.map((f, i) => ({ input: f.img, left: i * L, top: 0 })), { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${L * fotos.length}" height="${L}">${nums}</svg>`) }]).jpeg({ quality: 88 }).toBuffer();
+  const hoja = await sharp({ create: { width: (L + 20) * fotos.length, height: L, channels: 3, background: '#fff' } }).composite(fotos.map((f, i) => ({ input: f.img, left: i * (L + 20), top: 0 }))).jpeg({ quality: 88 }).toBuffer();
   return { skus: fotos.map((f) => f.sku), hoja: hoja.toString('base64') };
 }
+
+/** Qué grupos del plano se ven en una foto y cuántos de cada uno. */
+export const seVen = (inv, colocados) => colocados.reduce((n, c) => { const g = inv.find((x) => x.id === c.id).grupo; return { ...n, [g]: (n[g] || 0) + 1 }; }, {});

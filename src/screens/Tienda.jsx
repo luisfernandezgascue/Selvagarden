@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { Phone, TabBar, iconBtn, CartButton, CartBar, HeartButton } from '../components';
 import { euros } from '../lib/precio';
 import { Icon } from '../icons';
@@ -6,7 +7,6 @@ import { fetchProducts } from '../lib/db';
 import { useCustomer } from '../context/CustomerContext';
 import { nombreProducto, subfamiliasDe } from '../lib/producto';
 
-const FALLBACK_IMG = 'https://picsum.photos/seed/plant/400/400';
 
 const CATEGORY_ORDER = ['flores', 'plantas', 'arreglos', 'materos', 'jardin', 'otros'];
 const CATEGORY_LABELS = {
@@ -22,9 +22,9 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
     <div style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--c-line-soft)', cursor: 'pointer' }}>
       <div onClick={() => onProduct(product)} style={{ aspectRatio: '1/1.05', position: 'relative', background: '#EDEBE3', overflow: 'hidden' }}>
         <img
-          src={product.imagen_url || FALLBACK_IMG}
+          src={fotoProducto(product)}
           alt={product.nombre}
-          onError={e => { e.target.src = FALLBACK_IMG; }}
+          onError={siFalla(product)}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
         <HeartButton product={product} size={17} style={{ position: 'absolute', top: 6, right: 6, width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.9)', border: 'none' }}/>

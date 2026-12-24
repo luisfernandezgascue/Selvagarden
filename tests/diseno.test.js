@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, macetasSustituidas, recipientesPosibles, cambiarRecipiente, elegirTierra, elegirRiego, luces, huella, avisos, maxMacetas, cuantasMacetas,
 } from '../src/lib/diseno.js';
-import { describirEscena } from '../api/_lib/escena.js';
+import sharp from 'sharp';
+import { inventario, pedido, maqueta, seVen } from '../api/_lib/escena.js';
+import { fotoProducto } from '../src/lib/foto-producto.js';
 import { prepararResultado, instrucciones, mensajeCliente, ESQUEMA } from '../api/disenar.js';
 
 const todos = ['balcon', 'terraza', 'patio', 'jardin'];
@@ -167,9 +169,32 @@ test('las instrucciones llevan el límite y las plantas, y la nota del cliente v
   assert.equal(ESQUEMA.additionalProperties, false);
 });
 
-test('la escena para la imagen lleva lo elegido, con sus medidas y su luz', () => {
-  const x = { ...ia([conj('jardinera', 2, [['romero', 4]], 'borde'), conj('pequena', 1, [['romero', 1]], 'esquinas')], { suelo: { tipo: 'cesped_artificial', m2: 6 } }), estilo: 'metal', luz: true };
-  const c = { especies, productos: con }; const t = describirEscena(x, r, c, true);
-  assert.match(t, /2 x .*80 cm long, 25 cm deep and 25 cm high; against the railing/); assert.match(t, /exactly 3 new containers/); assert.match(t, /in one corner only/); assert.match(t, /LED strips are on/); assert.match(t, /about 6 of the 21 square metres/);
-  assert.doesNotMatch(t, /undefined|NaN|null/); assert.doesNotMatch(describirEscena({ ...x, luz: false }, r, c, false), /LED|dusk/);
+test('el inventario para la imagen es lo que se paga: un recipiente por unidad, con sus medidas y su luz', () => {
+  const x = { ...ia([conj('jardinera', 2, [['romero', 4]], 'borde'), conj('pequena', 1, [['romero', 1]], 'esquinas')]), estilo: 'metal', luz: true };
+  const inv = inventario(x, { especies, productos: con }); const macetas = calcular(x, con, especies).lineas.filter((l) => l.grupo === 'Macetas').reduce((n, l) => n + l.unidades, 0);
+  assert.deepEqual(inv.map((y) => y.id), ['1a', '1b', '2a']); assert.equal(inv.length, macetas);
+  assert.deepEqual([inv[0].ancho, inv[0].fondo, inv[0].alto, inv[0].luz, inv[0].sku], [80, 25, 25, true, 'BALC80']); assert.equal(inv[2].luz, false); assert.equal(inv[2].alto, 15);
+});
+
+test('el encargo de la imagen dice cuántas, dónde y cuáles, sin huecos', () => {
+  const x = { ...ia([conj('jardinera', 2, [['romero', 4]], 'borde')]), estilo: 'metal', luz: true, suelo: { tipo: 'cesped_artificial', m2: 6 } }; const inv = inventario(x, { especies, productos: con });
+  const sitio = [{ id: '1b', x1: 600, y1: 500, x2: 800, y2: 600 }, { id: '1a', x1: 100, y1: 500, x2: 300, y2: 600 }];
+  const t = pedido(x, r, inv, sitio, 'a sofa', true, 'too many pots', ['BALC80']);
+  assert.match(t, /exactly 2 new containers/); assert.match(t, /1\. At 20% from the left and 60% from the top: .*80 cm long, 25 cm deep, 25 cm high/); assert.match(t, /sample 1/); assert.match(t, /about 6 of 21 square metres/); assert.match(t, /dusk/); assert.match(t, /too many pots/);
+  assert.doesNotMatch(t, /undefined|NaN|null/); const d = pedido({ ...x, luz: false, suelo: null }, r, inventario({ ...x, luz: false }, { especies, productos: con }), sitio.slice(0, 1), '', false, '');
+  assert.match(d, /exactly 1 new container\./); assert.match(d, /Keep the floor exactly/); assert.doesNotMatch(d, /LED|dusk|sample/); assert.deepEqual(seVen(inv, sitio), { 1: 2 });
+});
+
+test('la maqueta mantiene el tamaño de la foto y dibuja donde toca', async () => {
+  const foto = (await sharp({ create: { width: 400, height: 300, channels: 3, background: '#ffffff' } }).jpeg().toBuffer()).toString('base64');
+  const inv = inventario({ ...ia([conj('jardinera', 1, [['romero', 4]])]), estilo: 'metal' }, { especies, productos: con });
+  const { data, info } = await sharp(Buffer.from(await maqueta(foto, inv, [{ id: '1a', x1: 250, y1: 500, x2: 750, y2: 800 }]), 'base64')).raw().toBuffer({ resolveWithObject: true });
+  const en = (x, y) => data[(y * info.width + x) * info.channels]; assert.deepEqual([info.width, info.height], [400, 300]); assert.ok(en(200, 200) < 100, 'jardinera antracita'); assert.ok(en(20, 20) > 240, 'lo demás no se toca');
+});
+
+test('un producto sin foto enseña un dibujo suyo, no una foto cualquiera', () => {
+  assert.equal(fotoProducto({ imagen_url: 'https://x/y.jpg' }), 'https://x/y.jpg');
+  const d = (sku, talla, nombre = '') => decodeURIComponent(fotoProducto({ sku, talla, nombre, color: 'AN' }));
+  const todos2 = [d('4-LU-4020-AN-J80', 'J80'), d('4-LU-4023-AN-P50', 'P50', 'Maceta Herstera Cube'), d('4-BA-4010-TE-P27', 'P27'), d('4-LU-4024-00-L40', 'L40'), d('5-SL-5020-VE-4M', '4M'), d('5-SL-5021-NA-PK', 'PK'), d('5-SL-5022-BL-20K', '20K'), d('5-RI-5023-00-15', '15'), d('5-SU-5001-00-50L', '50L'), d('2-EX-2032-00-P12', 'P12')];
+  assert.equal(new Set(todos2).size, 10); for (const x of todos2) assert.match(x, /^data:image\/svg\+xml,<svg/); assert.doesNotMatch(todos2.join(), /undefined|NaN/);
 });
