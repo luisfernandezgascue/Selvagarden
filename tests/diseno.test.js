@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, elegirTierra, avisos, maxMacetas, cuantasMacetas,
+  validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, macetasSustituidas, elegirTierra, avisos, maxMacetas, cuantasMacetas,
 } from '../src/lib/diseno.js';
 import { prepararResultado, instrucciones, mensajeCliente, ESQUEMA } from '../api/disenar.js';
 
@@ -69,6 +69,8 @@ test('el precio sale del catálogo, sumado a mano', () => {
 test('cuando haya jardineras o césped en el catálogo, se usan solos', () => {
   const mas = [...productos, p('JARD', 'jardinera', 30, { estilo: 'barro', diametro_cm: 28, litros: 18 }), p('CESPED', 'cesped_artificial', 25, { m2: 2 })];
   assert.equal(elegirMaceta(mas, 'barro', 'mediana', 'borde').sku, 'JARD'); assert.equal(elegirMaceta(productos, 'barro', 'mediana', 'borde').sku, 'LIG27');
+  assert.deepEqual(macetasSustituidas({ estilo: 'barro', conjuntos: [{ tamano: 'mediana', zona: 'borde' }] }, productos), ['mediana (blanca ligera)']);
+  assert.deepEqual(macetasSustituidas({ estilo: 'ligera', conjuntos: [{ tamano: 'mediana', zona: 'borde' }, { tamano: 'tierra', zona: 'borde' }] }, productos), []);
   const c = calcular({ ...ia([conj('pequena', 1, [['romero', 1]])]), suelo: { tipo: 'cesped_artificial', m2: 10 } }, mas, especies);
   assert.equal(c.lineas.find((l) => l.producto.sku === 'CESPED').unidades, 6); assert.equal(c.aparte.length, 0);
 });
