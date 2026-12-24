@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { anadir, quitar, cambiarUnidades, contar, totalCarrito, guardarCarrito, cargarCarrito, ponerAlDia } from '../lib/carrito';
 
 const CustomerContext = createContext(null);
 
@@ -32,7 +33,10 @@ export function calcNivel(consumo) {
 export function CustomerProvider({ children }) {
   const [customer, setCustomer] = useState(null);
   const [cart, setCart] = useState([]);
+  const [cartDe, setCartDe] = useState(null);       // de qué cliente es el carrito cargado
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartAvisos, setCartAvisos] = useState([]);
+  const [anadidoEn, setAnadidoEn] = useState(0);    // para el «Añadido» de la barra
   const [storeMode, setStoreMode] = useState(() => localStorage.getItem('storeMode') === 'true');
 
   useEffect(() => {
@@ -47,28 +51,52 @@ export function CustomerProvider({ children }) {
     if (data) setCustomer(data);
   }, [customer?.id]);
 
+  // El carrito se guarda en el teléfono: sobrevive a cerrar la app. Cada cliente ve solo el suyo.
+  useEffect(() => {
+    setCart(customer?.id ? cargarCarrito(localStorage, customer.id) : []);
+    setCartDe(customer?.id || null);
+    setCartAvisos([]);
+  }, [customer?.id]);
+
+  useEffect(() => {
+    if (cartDe && cartDe === customer?.id) guardarCarrito(localStorage, cartDe, cart);
+  }, [cart, cartDe, customer?.id]);
+
+  // Al recuperarlo y al abrirlo se comprueban precio y disponibilidad.
+  useEffect(() => {
+    const ids = cart.map(i => i.product.id);
+    if (!supabase || !cartDe || !ids.length) return;
+    let vigente = true;
+    supabase.from('products').select('id, nombre, color, talla, precio_venta, imagen_url, activo').in('id', ids)
+      .then(({ data, error }) => {
+        if (!vigente || error || !data) return;
+        setCart(actual => ponerAlDia(actual.filter(i => ids.includes(i.product.id)), data).carrito
+          .concat(actual.filter(i => !ids.includes(i.product.id))));
+        const { avisos } = ponerAlDia(cart, data);
+        if (avisos.length) setCartAvisos(avisos);
+      });
+    return () => { vigente = false; };
+  }, [cartDe, cartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Los avisos se leen al abrir el carrito y se borran al cerrarlo.
+  useEffect(() => {
+    if (cartOpen) return () => setCartAvisos([]);
+  }, [cartOpen]);
+
   const addToCart = useCallback((product, qty = 1) => {
-    setCart(prev => {
-      const ex = prev.find(i => i.product.id === product.id);
-      if (ex) return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product, quantity: qty }];
-    });
+    setCart(prev => anadir(prev, product, qty));
+    setAnadidoEn(Date.now());
   }, []);
-
-  const removeFromCart = useCallback((productId) => setCart(prev => prev.filter(i => i.product.id !== productId)), []);
-
-  const updateCartQty = useCallback((productId, qty) => {
-    if (qty <= 0) setCart(prev => prev.filter(i => i.product.id !== productId));
-    else setCart(prev => prev.map(i => i.product.id === productId ? { ...i, quantity: qty } : i));
-  }, []);
+  const removeFromCart = useCallback((productId) => setCart(prev => quitar(prev, productId)), []);
+  const updateCartQty = useCallback((productId, qty) => setCart(prev => cambiarUnidades(prev, productId, qty)), []);
 
   const discount = nivelInfo(customer?.nivel_lealtad).descuento;
-  const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
-  const cartTotal = cart.reduce((s, i) => s + (i.product.precio_venta || 0) * (1 - discount / 100) * i.quantity, 0);
+  const cartCount = contar(cart);
+  const cartTotal = totalCarrito(cart, discount);
 
-  const checkout = useCallback(async (extraDiscountPct = 0) => {
+  const checkout = useCallback(async () => {
     if (!supabase || !customer || cart.length === 0) return null;
-    const disc = nivelInfo(customer.nivel_lealtad).descuento + extraDiscountPct;
+    const disc = nivelInfo(customer.nivel_lealtad).descuento;
 
     const items = cart.map(i => ({
       product_id: i.product.id,
@@ -118,7 +146,7 @@ export function CustomerProvider({ children }) {
     <CustomerContext.Provider value={{
       customer, setCustomer,
       cart, cartCount, cartTotal,
-      cartOpen, setCartOpen,
+      cartOpen, setCartOpen, cartAvisos, anadidoEn,
       addToCart, removeFromCart, updateCartQty,
       checkout, refreshCustomer,
       discount, storeMode,

@@ -85,8 +85,6 @@ function AppInner() {
   const goProduct = (product) => { setSelectedProduct(product); setView('product'); };
   const goBack = () => setView('main');
 
-  if (cartOpen) return <Cart onClose={() => setCartOpen(false)}/>;
-
   if (view === 'calc') return (
     <div className="calc-shell">
       <button className="calc-back-btn" onClick={goBack}>← Volver a la app</button>
@@ -108,7 +106,12 @@ function AppInner() {
     if (tab === 'me')    content = <Yo onTab={goTab}/>;
   }
 
-  return <div className="app-shell">{content}</div>;
+  return (
+    <>
+      <div className="app-shell">{content}</div>
+      {cartOpen && <div className="app-shell capa-carrito"><Cart onClose={() => setCartOpen(false)}/></div>}
+    </>
+  );
 }
 
 export default function App() {

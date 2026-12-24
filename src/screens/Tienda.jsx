@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Phone, TabBar, iconBtn } from '../components';
+import { Phone, TabBar, iconBtn, CartButton, CartBar } from '../components';
+import { euros } from '../lib/precio';
 import { Icon } from '../icons';
 import { fetchProducts } from '../lib/db';
 import { useCustomer } from '../context/CustomerContext';
@@ -50,24 +51,19 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
           onError={e => { e.target.src = FALLBACK_IMG; }}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
-        <button
-          onClick={e => e.stopPropagation()}
-          style={{ position: 'absolute', top: 7, right: 7, width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,0.88)', border: 'none', color: '#2D5A3D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon.Heart size={14}/>
-        </button>
       </div>
       <div style={{ padding: '10px 11px 12px' }}>
         {subfamilyName && <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 10, color: '#888', marginBottom: 2 }}>{subfamilyName}</p>}
         <p onClick={() => onProduct(product)} style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 600, lineHeight: 1.3, marginBottom: 8, height: 30, overflow: 'hidden' }}>{displayName(product)}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 17, fontWeight: 600, color: '#2D5A3D' }}>${finalPrice.toFixed(2)}</span>
-            {discount > 0 && <span style={{ fontSize: 10, color: '#C0C0C0', textDecoration: 'line-through' }}>${product.precio_venta}</span>}
+            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 17, fontWeight: 600, color: '#2D5A3D' }}>{euros(finalPrice)}</span>
+            {discount > 0 && <span style={{ fontSize: 10, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(product.precio_venta)}</span>}
           </div>
           <button
             onClick={e => { e.stopPropagation(); onAddToCart(product); }}
-            style={{ width: 28, height: 28, borderRadius: '50%', background: '#2D5A3D', border: 'none', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            aria-label={`Añadir ${displayName(product)} al carrito`}
+            style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: '#2D5A3D', border: 'none', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon.Plus size={14}/>
           </button>
@@ -78,7 +74,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
 }
 
 export default function Tienda({ onTab, onProduct }) {
-  const { addToCart, cartCount, setCartOpen, discount } = useCustomer();
+  const { addToCart, discount } = useCustomer();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('todos');
@@ -137,12 +133,7 @@ export default function Tienda({ onTab, onProduct }) {
             <button onClick={searchOpen ? closeSearch : openSearch} style={iconBtn}>
               {searchOpen ? <Icon.Close/> : <Icon.Search/>}
             </button>
-            <button onClick={() => setCartOpen(true)} style={{ ...iconBtn, position: 'relative' }}>
-              <Icon.Cart/>
-              {cartCount > 0 && (
-                <span style={{ position: 'absolute', top: -2, right: -2, background: '#B8956A', color: '#fff', fontSize: 9, fontWeight: 700, borderRadius: 99, minWidth: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '2px solid #F5F0E8' }}>{cartCount}</span>
-              )}
-            </button>
+            <CartButton/>
           </div>
         </div>
 
@@ -246,6 +237,7 @@ export default function Tienda({ onTab, onProduct }) {
         <div style={{ height: 24 }}/>
       </div>
 
+      <CartBar/>
       <TabBar active="shop" onChange={onTab}/>
     </Phone>
   );

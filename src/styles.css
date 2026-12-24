@@ -149,6 +149,30 @@ a { text-decoration: none; }
 }
 .tab-btn.center:active .tab-center-circle { transform: scale(0.94); }
 
+/* ============ CARRITO ============ */
+.cart-badge {
+  position: absolute; top: -3px; right: -3px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--c-gold); color: #fff; font-size: 10px; font-weight: 700;
+  border: 2px solid var(--c-bg); border-radius: 99px;
+}
+.cart-bar {
+  flex-shrink: 0; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--c-green-dark); color: #fff; border: none;
+  padding: 13px 18px 29px; /* abajo, sitio para el círculo de la barra de pestañas */
+  font-size: 14px; text-align: left;
+}
+.cart-bar.suelta { padding: 13px 18px; border-radius: var(--r-card); margin-bottom: 10px; background: var(--c-green-light); color: var(--c-green-dark); }
+.cart-bar b { font-weight: 600; }
+.cart-bar > b { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.capa-carrito { position: fixed; inset: 0; z-index: 300; }
+.unidades { display: flex; align-items: center; background: #fff; border: 1px solid var(--c-line); border-radius: var(--r-btn); }
+.unidades button { width: 42px; height: 46px; background: none; border: none; font-size: 20px; color: var(--c-green-dark); }
+.unidades button:disabled { opacity: 0.3; }
+.unidades span { min-width: 22px; text-align: center; font-size: 15px; font-weight: 600; }
+
 /* ============ COMMON UI ============ */
 .eyebrow {
   font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;

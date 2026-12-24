@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Icon } from './icons';
+import { useCustomer } from './context/CustomerContext';
+import { euros } from './lib/precio';
 
 
 export function TabBar({ active = 'home', onChange = () => {} }) {
@@ -26,6 +29,38 @@ export function TabBar({ active = 'home', onChange = () => {} }) {
 
 export function Phone({ children }) {
   return <div className="screen-root">{children}</div>;
+}
+
+export function CartButton({ style = iconBtn }) {
+  const { cartCount, setCartOpen } = useCustomer();
+  return (
+    <button onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`} style={{ ...style, position: 'relative' }}>
+      <Icon.Cart size={18}/>
+      {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+    </button>
+  );
+}
+
+/** Barra fija que aparece en cuanto hay algo en el carrito. */
+export function CartBar({ suelta = false }) {
+  const { cartCount, cartTotal, setCartOpen, anadidoEn } = useCustomer();
+  const [reciente, setReciente] = useState(false);
+
+  useEffect(() => {
+    const queda = anadidoEn + 2500 - Date.now();
+    if (queda <= 0) return;
+    setReciente(true);
+    const t = setTimeout(() => setReciente(false), queda);
+    return () => clearTimeout(t);
+  }, [anadidoEn]);
+
+  if (!cartCount) return null;
+  return (
+    <button className={`cart-bar ${suelta ? 'suelta' : ''}`} onClick={() => setCartOpen(true)}>
+      <span aria-live="polite">{reciente && <b>Añadido · </b>}{cartCount} {cartCount === 1 ? 'producto' : 'productos'} · {euros(cartTotal)}</span>
+      <b>Ver carrito</b>
+    </button>
+  );
 }
 
 export function PhotoFrame({ label, height = 200, src, style = {}, children, radius = 14 }) {
