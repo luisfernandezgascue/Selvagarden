@@ -5,6 +5,8 @@ import { signOut } from '../lib/auth';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { isAdmin as checkAdmin } from '../lib/admin';
+import { supabase } from '../lib/supabase';
+import { resumirSincronizacion } from '../lib/sincronizacion';
 
 function Stat({ n, lbl, gold }) {
   return (
@@ -56,64 +58,54 @@ function OrdersModal({ orders, onClose }) {
   );
 }
 
+// Dos pasos: primero comprueba (no escribe nada) y solo después, si hay cambios, los aplica.
 function SyncButton() {
-  const [status, setStatus] = useState('idle'); // idle | loading | ok | error
+  const [status, setStatus] = useState('idle'); // idle | loading | revisado | aplicado | error
   const [detail, setDetail] = useState('');
+  const [pendientes, setPendientes] = useState(0);
 
-  async function runSync() {
+  async function llamar(aplicar) {
     setStatus('loading');
     setDetail('');
     try {
-      const res = await fetch('/api/sync-pos', { method: 'POST' });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'Error desconocido');
-      const p = data.products || {};
-      const c = data.customers || {};
-      const d = data.discounts || {};
-
-      const pSynced  = p.synced ?? 0;
-      const cSynced  = c.synced ?? 0;
-      const dSynced  = d.synced ?? 0;
-      const pErr     = p.errors?.length ?? 0;
-      const cErr     = c.errors?.length ?? 0;
-
-      const lines = [
-        '✅ Sincronización completada',
-        p.error  ? `⚠️ Productos: ${p.error}`
-                 : `${pSynced} productos → Square ✅${pErr > 0 ? ` (${pErr} errores)` : ''}`,
-        c.error  ? `⚠️ Clientes: ${c.error}`
-                 : `${cSynced} clientes → Square${cErr > 0 ? ` (${cErr} errores)` : ''}`,
-        d.error  ? `⚠️ Descuentos: ${d.error}`
-                 : `${dSynced} descuentos ✅`,
-      ];
-      if (pErr > 0 && p.errors[0]) lines.push(`↳ ${p.errors[0].email ?? p.errors[0].sku}: ${p.errors[0].error}`);
-
-      setDetail(lines.join('\n'));
-      setStatus('ok');
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/sync-pos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+        body: JSON.stringify({ aplicar }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'No se ha podido conectar');
+      const r = resumirSincronizacion(data);
+      setDetail(r.texto);
+      setPendientes(aplicar ? 0 : r.pendientes);
+      setStatus(!data.ok ? 'error' : aplicar ? 'aplicado' : 'revisado');
     } catch (e) {
       setDetail(e.message);
+      setPendientes(0);
       setStatus('error');
     }
   }
 
-  const bg = status === 'ok' ? '#3D7A55' : status === 'error' ? '#B8956A' : '#2D5A3D';
-  const label = status === 'loading' ? 'Sincronizando…' : status === 'ok' ? '¡Sincronizado!' : status === 'error' ? 'Error — reintentar' : 'Sincronizar con Square';
+  const cargando = status === 'loading';
+  const boton = { width: '100%', border: 'none', borderRadius: 12, padding: '12px 16px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: cargando ? 0.7 : 1 };
 
   return (
     <div style={{ padding: '0 14px 4px' }}>
-      <button
-        onClick={runSync}
-        disabled={status === 'loading'}
-        style={{ width: '100%', background: bg, color: '#fff', border: 'none', borderRadius: 12, padding: '12px 16px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: status === 'loading' ? 0.7 : 1, transition: 'background .2s' }}
-      >
-        {status === 'loading'
+      <button onClick={() => llamar(false)} disabled={cargando} style={{ ...boton, background: '#2D5A3D', color: '#fff' }}>
+        {cargando
           ? <div style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spinSlow 0.8s linear infinite' }}/>
           : <Icon.Sparkle size={16}/>
         }
-        {label}
+        {cargando ? 'Un momento…' : 'Comprobar Square'}
       </button>
       {detail && (
-        <pre style={{ fontSize: 10, color: status === 'error' ? '#B8956A' : '#3D7A55', marginTop: 6, lineHeight: 1.7, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-sans)' }}>{detail}</pre>
+        <pre role="status" style={{ fontSize: 12, color: status === 'error' ? '#C62828' : '#2D5A3D', marginTop: 8, lineHeight: 1.6, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-sans)' }}>{detail}</pre>
+      )}
+      {status === 'revisado' && pendientes > 0 && (
+        <button onClick={() => llamar(true)} style={{ ...boton, background: '#B8956A', color: '#fff', marginTop: 8 }}>
+          Aplicar {pendientes} {pendientes === 1 ? 'cambio' : 'cambios'} en Square
+        </button>
       )}
     </div>
   );
