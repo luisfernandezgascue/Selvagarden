@@ -6,7 +6,7 @@ const COLORES = {
 /** «PALMA ARECA» → «Palma areca» */
 export const nombreProducto = (p) => {
   const n = (p?.nombre || '').trim();
-  return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+  return (n.charAt(0).toUpperCase() + n.slice(1).toLowerCase()).replace(/ (xs|s|m|l|xl)$/, (t) => t.toUpperCase()); // «Herstera XL»
 };
 
 /** Color y tamaño en palabras. Los códigos internos (00, ST…) no se enseñan al cliente. */
