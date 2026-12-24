@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 import catalogo from './_lib/catalogo-prueba.js';
 import { inventario, planificar, maqueta, pedido, comprobar } from './_lib/escena.js';
-import { crearImagen } from './imaginar.js';
+import { crearImagen } from './_lib/imagen.js';
 import { sanearPropuesta, especiesPosibles, validarRespuestas } from '../src/lib/diseno.js';
 export const config = { maxDuration: 280 };
 const COMUN = 'Ordinary amateur smartphone photo, no filters, realistic. A long narrow covered terrace of an apartment on a high floor in Zaragoza, Spain: 9 m long and 2.2 m wide, white slatted ceiling, brown awning, cream parapet one metre high with a wide pink granite ledge and a grey metal handrail, reddish tile floor, brick apartment blocks opposite, morning light. ';
