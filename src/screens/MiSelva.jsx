@@ -476,7 +476,7 @@ const SECTIONS = [
   { id: 'cuidados',     label: 'Cuidados',       sub: 'Guías y videos',           emoji: '📹', bg: '#F5EDD8' },
 ];
 
-export default function MiSelva({ onTab }) {
+export default function MiSelva({ onTab, onDisena }) {
   const { customer } = useCustomer();
   const [section, setSection] = useState(null);
 
@@ -527,6 +527,13 @@ export default function MiSelva({ onTab }) {
             <p style={{ fontSize: 12, color: '#888', marginTop: 3 }}>¿Qué hacemos hoy con tu selva?</p>
           </div>
         </div>
+
+        <button className="entrada-disena" onClick={onDisena}>
+          <span className="nuevo">Nuevo</span>
+          <b>Diseña tu terraza o jardín</b>
+          <span>Tres propuestas con plantas de verdad y su precio</span>
+          <i aria-hidden="true">🪴</i>
+        </button>
 
         {/* 2×2 grid */}
         <div style={{ padding: '0 14px 32px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

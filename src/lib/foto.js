@@ -30,15 +30,15 @@ function aJpeg(img, lado, calidad) {
 }
 
 /** Devuelve la foto como data URL JPEG, siempre por debajo del límite de envío. */
-export async function prepararFoto(file) {
+export async function prepararFoto(file, ladoMax = LADO_MAX, maxCaracteres = MAX_CARACTERES) {
   const url = URL.createObjectURL(file);
   try {
     const img = await abrir(url);
     if (!img.naturalWidth || !img.naturalHeight) throw new Error(ERROR_FOTO);
-    let lado = LADO_MAX;
+    let lado = ladoMax;
     let calidad = 0.85;
     let src = aJpeg(img, lado, calidad);
-    while (src.length > MAX_CARACTERES && lado > 500) {
+    while (src.length > maxCaracteres && lado > 500) {
       lado = Math.round(lado * 0.75);
       calidad = 0.75;
       src = aJpeg(img, lado, calidad);
