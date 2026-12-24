@@ -199,6 +199,16 @@ export function sanearPropuesta(ia, r, posibles, productos) {
   };
 }
 
+/** Medidas en las que no hay maceta del estilo elegido, y con qué se sustituye. */
+export function macetasSustituidas(p, productos) {
+  const cambios = new Map();
+  for (const c of p.conjuntos) {
+    const m = elegirMaceta(productos, p.estilo, c.tamano, c.zona);
+    if (m && m.estilo !== p.estilo) cambios.set(c.tamano, ESTILOS[m.estilo] || m.estilo);
+  }
+  return [...cambios].map(([t, estilo]) => `${TAMANOS[t].t.toLowerCase()} (${String(estilo).toLowerCase()})`);
+}
+
 /** Lista de la compra, precio, tierra y peso de una propuesta. Es la única fuente del precio. */
 export function calcular(p, productos, especies) {
   const lineas = new Map(); const faltan = new Map();

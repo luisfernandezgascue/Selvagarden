@@ -8,7 +8,7 @@ import { prepararFoto } from '../lib/foto';
 import { cargarCatalogoDiseno, listarDisenos, guardarDiseno, pedirDiseno } from '../lib/disenos';
 import {
   PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
-  especiesPosibles, estilosDisponibles, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
+  especiesPosibles, estilosDisponibles, macetasSustituidas, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
 } from '../lib/diseno';
 import Plano, { colorGrupo } from './Plano';
 
@@ -125,6 +125,7 @@ function Resultado({ diseno, catalogo, onCambio }) {
     poner({ ...sanearPropuesta({ ...p, conjuntos }, r, posibles, productos), riego: p.riego, suelo: p.suelo, minutos: p.minutos });
     setCambiando(null);
   }
+  const sustituidas = macetasSustituidas(p, productos);
   function todoAlCarrito() { for (const l of c.lineas) addToCart(l.producto, l.unidades); setAnadido(true); }
 
   return (
@@ -140,6 +141,7 @@ function Resultado({ diseno, catalogo, onCambio }) {
 
         <h2>Tus plantas</h2>
         {estilosDisponibles(productos).length > 1 && p.conjuntos.some((x) => x.tamano !== 'tierra') && <div className="dis-seg" style={{ marginBottom: 12 }}>{estilosDisponibles(productos).map((e) => <button key={e} aria-pressed={p.estilo === e} onClick={() => poner({ ...p, estilo: e })}>{ESTILOS[e]}</button>)}</div>}
+        {sustituidas.length > 0 && <p className="ayuda" style={{ margin: '-2px 0 12px' }}>En «{ESTILOS[p.estilo].toLowerCase()}» no tenemos todas las medidas. Va en otra: {sustituidas.join(' y ')}.</p>}
         {p.conjuntos.map((x, i) => (
           <section className="dis-conj" key={i}>
             <header>
