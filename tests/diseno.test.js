@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, macetasSustituidas, recipientesPosibles, cambiarRecipiente, elegirTierra, elegirRiego, luces, huella, avisos, maxMacetas, cuantasMacetas,
 } from '../src/lib/diseno.js';
+import { describirEscena } from '../api/_lib/escena.js';
 import { prepararResultado, instrucciones, mensajeCliente, ESQUEMA } from '../api/disenar.js';
 
 const todos = ['balcon', 'terraza', 'patio', 'jardin'];
@@ -164,4 +165,11 @@ test('las instrucciones llevan el límite y las plantas, y la nota del cliente v
   assert.match(t, /400 €/); assert.match(t, /romero: Romero/); assert.doesNotMatch(t, /monstera/); assert.doesNotMatch(t, /undefined|NaN/);
   assert.match(mensajeCliente({ ...r, notas: 'Quitar el toldo' }), /<nota_del_cliente>Quitar el toldo</);
   assert.equal(ESQUEMA.additionalProperties, false);
+});
+
+test('la escena para la imagen lleva lo elegido, con sus medidas y su luz', () => {
+  const x = { ...ia([conj('jardinera', 2, [['romero', 4]], 'borde'), conj('pequena', 1, [['romero', 1]], 'esquinas')], { suelo: { tipo: 'cesped_artificial', m2: 6 } }), estilo: 'metal', luz: true };
+  const c = { especies, productos: con }; const t = describirEscena(x, r, c, true);
+  assert.match(t, /2 x .*80 cm long, 25 cm deep and 25 cm high; against the railing/); assert.match(t, /exactly 3 new containers/); assert.match(t, /in one corner only/); assert.match(t, /LED strips are on/); assert.match(t, /about 6 of the 21 square metres/);
+  assert.doesNotMatch(t, /undefined|NaN|null/); assert.doesNotMatch(describirEscena({ ...x, luz: false }, r, c, false), /LED|dusk/);
 });
