@@ -113,7 +113,7 @@ function SyncButton() {
 }
 
 export default function Yo({ onTab }) {
-  const { customer } = useCustomer();
+  const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [storeMode, setStoreMode] = useState(() => localStorage.getItem('storeMode') === 'true');
@@ -215,6 +215,12 @@ export default function Yo({ onTab }) {
             text="Mis pedidos"
             sub={orders.length > 0 ? `${orders.length} pedido${orders.length !== 1 ? 's' : ''}` : 'Sin pedidos aún'}
             onClick={() => setOrdersOpen(true)}
+          />
+          <MenuRow
+            icon={<Icon.Heart/>}
+            text="Favoritos"
+            sub={favoritos.length ? `${favoritos.length} ${favoritos.length === 1 ? 'guardado' : 'guardados'}` : 'Lo que guardas con el corazón'}
+            onClick={() => setFavOpen(true)}
           />
           <MenuRow icon={<Icon.Sparkle/>} text="Mis beneficios" sub={`${nivelLabel} activo`}/>
           <MenuRow icon={<Icon.Card/>} text="Wallet digital" sub="Tarjeta Selva Garden" onClick={() => onTab?.('card')}/>

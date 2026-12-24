@@ -29,7 +29,7 @@ html, body, #root {
   background-color: #F5F0E8;
 }
 body { font-family: var(--font-sans); color: var(--c-black); }
-button { font-family: inherit; cursor: pointer; }
+button { font-family: inherit; color: inherit; cursor: pointer; } /* sin color, el iPhone los pinta en azul */
 a { text-decoration: none; }
 
 /* ============ APP SHELL ============ */
@@ -148,6 +148,13 @@ a { text-decoration: none; }
   transition: transform .2s;
 }
 .tab-btn.center:active .tab-center-circle { transform: scale(0.94); }
+
+/* ============ COMPARTIR ============ */
+.aviso-copiado {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  background: var(--c-black); color: #fff; font-size: 12px; font-weight: 500;
+  padding: 7px 12px; border-radius: 10px; white-space: nowrap;
+}
 
 /* ============ CARRITO ============ */
 .cart-badge {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Phone, TabBar, iconBtn, CartButton, CartBar } from '../components';
+import { Phone, TabBar, iconBtn, CartButton, CartBar, HeartButton } from '../components';
 import { euros } from '../lib/precio';
 import { Icon } from '../icons';
 import { fetchProducts } from '../lib/db';
@@ -27,6 +27,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
           onError={e => { e.target.src = FALLBACK_IMG; }}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
+        <HeartButton product={product} size={17} style={{ position: 'absolute', top: 6, right: 6, width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.9)', border: 'none' }}/>
       </div>
       <div style={{ padding: '10px 11px 12px' }}>
         {subfamilyName && <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 10, color: '#888', marginBottom: 2 }}>{subfamilyName}</p>}
@@ -50,7 +51,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
 }
 
 export default function Tienda({ onTab, onProduct }) {
-  const { addToCart, discount } = useCustomer();
+  const { addToCart, discount, favoritos, setFavOpen } = useCustomer();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('todos');
@@ -110,6 +111,9 @@ export default function Tienda({ onTab, onProduct }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={searchOpen ? closeSearch : openSearch} style={iconBtn}>
               {searchOpen ? <Icon.Close/> : <Icon.Search/>}
+            </button>
+            <button onClick={() => setFavOpen(true)} aria-label={`Favoritos, ${favoritos.length} guardados`} style={{ ...iconBtn, color: favoritos.length ? '#B4553C' : '#1A1A1A' }}>
+              <Icon.Heart fill={favoritos.length ? 'currentColor' : 'none'}/>
             </button>
             <CartButton/>
           </div>

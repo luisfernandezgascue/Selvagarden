@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { leerFavoritos, cambiarFavorito } from '../lib/favoritos';
 import { anadir, quitar, cambiarUnidades, contar, totalCarrito, guardarCarrito, cargarCarrito, ponerAlDia } from '../lib/carrito';
 
 const CustomerContext = createContext(null);
@@ -37,6 +38,8 @@ export function CustomerProvider({ children }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [cartAvisos, setCartAvisos] = useState([]);
   const [anadidoEn, setAnadidoEn] = useState(0);    // para el «Añadido» de la barra
+  const [favoritos, setFavoritos] = useState([]);   // ids, el más reciente primero
+  const [favOpen, setFavOpen] = useState(false);
   const [storeMode, setStoreMode] = useState(() => localStorage.getItem('storeMode') === 'true');
 
   useEffect(() => {
@@ -90,6 +93,21 @@ export function CustomerProvider({ children }) {
   const removeFromCart = useCallback((productId) => setCart(prev => quitar(prev, productId)), []);
   const updateCartQty = useCallback((productId, qty) => setCart(prev => cambiarUnidades(prev, productId, qty)), []);
 
+  useEffect(() => {
+    let vigente = true;
+    setFavoritos([]);
+    leerFavoritos(customer?.id).then(ids => { if (vigente) setFavoritos(ids); });
+    return () => { vigente = false; };
+  }, [customer?.id]);
+
+  // Cambia al momento en pantalla; si no se ha podido guardar, vuelve a como estaba.
+  const toggleFavorito = useCallback(async (productId) => {
+    const poner = !favoritos.includes(productId);
+    const con = (p) => (lista) => (p ? [productId, ...lista.filter(id => id !== productId)] : lista.filter(id => id !== productId));
+    setFavoritos(con(poner));
+    if (!(await cambiarFavorito(customer?.id, productId, poner))) setFavoritos(con(!poner));
+  }, [favoritos, customer?.id]);
+
   const discount = nivelInfo(customer?.nivel_lealtad).descuento;
   const cartCount = contar(cart);
   const cartTotal = totalCarrito(cart, discount);
@@ -126,6 +144,7 @@ export function CustomerProvider({ children }) {
       cartOpen, setCartOpen, cartAvisos, anadidoEn,
       addToCart, removeFromCart, updateCartQty,
       checkout, refreshCustomer,
+      favoritos, toggleFavorito, favOpen, setFavOpen,
       discount, storeMode,
     }}>
       {children}

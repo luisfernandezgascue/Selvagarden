@@ -142,3 +142,10 @@ export async function fetchRelatedProducts(subfamilyId, excludeId, limit = 3) {
   if (error) console.error('[db] fetchRelatedProducts:', error.message);
   return data || [];
 }
+
+export async function fetchProductsByIds(ids) {
+  if (!supabase || !ids?.length) return [];
+  const { data, error } = await supabase.from('products').select(PRODUCT_SELECT).in('id', ids);
+  if (error) console.error('[db] fetchProductsByIds:', error.message);
+  return data || [];
+}

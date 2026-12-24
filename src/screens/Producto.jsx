@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Phone, CartButton, CartBar } from '../components';
+import { Phone, CartButton, CartBar, HeartButton, ShareButton } from '../components';
 import { euros } from '../lib/precio';
 import { MAX_UNIDADES } from '../lib/carrito';
 import { Icon } from '../icons';
@@ -89,7 +89,11 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
         <button onClick={onBack} style={{ ...floatBtn, pointerEvents: 'auto' }}>
           <Icon.ArrowLeft size={18}/>
         </button>
-        <div style={{ pointerEvents: 'auto' }}><CartButton style={floatBtn}/></div>
+        <div style={{ pointerEvents: 'auto', display: 'flex', gap: 8 }}>
+          <ShareButton product={product} style={floatBtn}/>
+          <HeartButton product={product} style={floatBtn}/>
+          <CartButton style={floatBtn}/>
+        </div>
       </div>
 
       <div className="scroll">
