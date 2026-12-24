@@ -2,7 +2,9 @@
 // La foto se usa y no se guarda; la imagen creada queda en la carpeta privada del cliente.
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { administrador } from './_lib/admin.js';
+import { coste, leerGasto, avisarGasto } from './_lib/gasto.js';
 import { describirEscena } from './_lib/escena.js';
 import { leerCatalogoDiseno } from '../src/lib/diseno-datos.js';
 import { huella, IMAGENES_POR_DISENO, MAX_FOTOS } from '../src/lib/diseno.js';
@@ -22,7 +24,7 @@ export async function crearImagen(texto, foto, token) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(100_000),
-    body: JSON.stringify({ model: MODELO, prompt: texto, output_format: 'jpeg', images: [{ image_url: `data:image/jpeg;base64,${foto}` }] }),
+    body: JSON.stringify({ model: MODELO, prompt: texto, images: [{ image_url: `data:image/jpeg;base64,${foto}` }] }),
   });
   const data = await res.json().catch(() => ({}));
   const base64 = data.data?.[0]?.b64_json;
@@ -31,8 +33,7 @@ export async function crearImagen(texto, foto, token) {
     e.foto = res.status === 400 || res.status === 422; // la ha rechazado el filtro o no se entiende
     throw e;
   }
-  const datos = Buffer.from(base64, 'base64');
-  return { tipo: datos[0] === 0x89 ? 'image/png' : datos[0] === 0x52 ? 'image/webp' : 'image/jpeg', datos };
+  return { datos: await sharp(Buffer.from(base64, 'base64')).jpeg({ quality: 82, mozjpeg: true }).toBuffer(), coste: coste(MODELO, data.usage) }; // llega en PNG de casi 2 MB
 }
 
 export default async function handler(req, res) {
@@ -58,13 +59,16 @@ export default async function handler(req, res) {
 
   const hoy = new Date(); hoy.setUTCHours(0, 0, 0, 0); const reciente = new Date(Date.now() - 150_000).toISOString();
   const cuentan = `estado.eq.lista,and(estado.eq.en_curso,created_at.gte.${reciente})`; // las que fallan no cuentan
-  const [suyas, todas, admin] = await Promise.all([
+  const [suyas, todas, admin, gasto] = await Promise.all([
     supabase.from('diseno_imagenes').select('id', { count: 'exact', head: true }).eq('diseno_id', d.id).or(cuentan),
     supabase.from('diseno_imagenes').select('id', { count: 'exact', head: true }).gte('created_at', hoy.toISOString()).or(cuentan),
     administrador(req, supabase),
+    leerGasto(supabase).catch((e) => ({ error: e })),
   ]);
-  if (suyas.error || todas.error) { console.error('[imaginar] límite:', (suyas.error || todas.error).message); return res.status(500).json({ error: ERROR }); }
+  const fallo = suyas.error || todas.error || gasto.error;
+  if (fallo) { console.error('[imaginar] límite:', fallo.message); return res.status(500).json({ error: ERROR }); }
   if (!admin && suyas.count >= POR_DISENO) return res.status(429).json({ error: `Este diseño ya tiene sus ${POR_DISENO} imágenes.` });
+  if (gasto.lleno) return res.status(429).json({ error: 'Ahora mismo no podemos crear más imágenes. Tu diseño sigue guardado.' });
   if (todas.count >= AL_DIA) { console.error('[imaginar] tope diario alcanzado'); return res.status(429).json({ error: 'Hoy ya no podemos crear más imágenes. Vuelve mañana: tu diseño está guardado.' }); }
 
   const id = randomUUID();
@@ -75,11 +79,12 @@ export default async function handler(req, res) {
   try {
     const catalogo = await leerCatalogoDiseno(supabase);
     const img = await crearImagen(describirEscena(p, d.respuestas, catalogo, !!noche), foto, pasarela);
-    const ruta = `${cliente.id}/${d.id}/${id}.${img.tipo.split('/')[1]}`;
-    const { error: e2 } = await supabase.storage.from('disenos').upload(ruta, img.datos, { contentType: img.tipo, cacheControl: '31536000' });
+    const ruta = `${cliente.id}/${d.id}/${id}.jpg`;
+    const { error: e2 } = await supabase.storage.from('disenos').upload(ruta, img.datos, { contentType: 'image/jpeg', cacheControl: '31536000' });
     if (e2) throw new Error(e2.message);
-    const { error: e3 } = await supabase.from('diseno_imagenes').update({ estado: 'lista', ruta }).eq('id', id);
+    const { error: e3 } = await supabase.from('diseno_imagenes').update({ estado: 'lista', ruta, coste: img.coste }).eq('id', id);
     if (e3) throw new Error(e3.message);
+    await avisarGasto(supabase);
     return res.status(200).json({ ...fila, ruta });
   } catch (e) {
     console.error('[imaginar]', e.message);
