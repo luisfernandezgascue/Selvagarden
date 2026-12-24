@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, macetasSustituidas, elegirTierra, avisos, maxMacetas, cuantasMacetas,
+  validarRespuestas, resumirRespuestas, especiesPosibles, sanearPropuesta, calcular, ajustarPresupuesto, elegirMaceta, macetasSustituidas, recipientesPosibles, cambiarRecipiente, elegirTierra, elegirRiego, luces, huella, avisos, maxMacetas, cuantasMacetas,
 } from '../src/lib/diseno.js';
 import { prepararResultado, instrucciones, mensajeCliente, ESQUEMA } from '../api/disenar.js';
 
@@ -66,13 +66,58 @@ test('el precio sale del catálogo, sumado a mano', () => {
   assert.ok(!c.lineas.some((l) => l.producto.sku === 'CESTA'), 'las cestas son de interior');
 });
 
-test('cuando haya jardineras o césped en el catálogo, se usan solos', () => {
-  const mas = [...productos, p('JARD', 'jardinera', 30, { estilo: 'barro', diametro_cm: 28, litros: 18 }), p('CESPED', 'cesped_artificial', 25, { m2: 2 })];
-  assert.equal(elegirMaceta(mas, 'barro', 'mediana', 'borde').sku, 'JARD'); assert.equal(elegirMaceta(productos, 'barro', 'mediana', 'borde').sku, 'LIG27');
-  assert.deepEqual(macetasSustituidas({ estilo: 'barro', conjuntos: [{ tamano: 'mediana', zona: 'borde' }] }, productos), ['mediana (blanca ligera)']);
-  assert.deepEqual(macetasSustituidas({ estilo: 'ligera', conjuntos: [{ tamano: 'mediana', zona: 'borde' }, { tamano: 'tierra', zona: 'borde' }] }, productos), []);
-  const c = calcular({ ...ia([conj('pequena', 1, [['romero', 1]])]), suelo: { tipo: 'cesped_artificial', m2: 10 } }, mas, especies);
+const herstera = [
+  p('BALC80', 'jardinera', 109, { estilo: 'metal', largo_cm: 80, ancho_cm: 25, alto_cm: 25, litros: 40, admite_luz: true }), p('PL30', 'jardinera', 186, { estilo: 'metal', largo_cm: 100, ancho_cm: 30, alto_cm: 50, litros: 120, admite_luz: true }),
+  p('ELHO', 'jardinera', 6, { estilo: 'ligera', largo_cm: 80, ancho_cm: 17, alto_cm: 14, litros: 12 }), p('CUBO', 'maceta', 179, { estilo: 'metal', diametro_cm: 50, litros: 100, admite_luz: true }),
+  p('LED40', 'iluminacion', 19, { estilo: 'tira', largo_cm: 40 }), p('LED90', 'iluminacion', 20, { estilo: 'tira', largo_cm: 90 }), p('TRAFO', 'iluminacion', 54, { estilo: 'transformador', cubre: 6 }),
+  p('CESPED', 'cesped_artificial', 25, { m2: 2 }), p('GOTEO15', 'riego', 36, { cubre: 15 }), p('GOTEO30', 'riego', 68, { cubre: 30 }),
+];
+const con = [...productos.filter((x) => x.tipo !== 'riego'), ...herstera];
+
+test('las jardineras se eligen por estilo y medida, y el césped se calcula solo', () => {
+  assert.equal(elegirMaceta(con, 'metal', 'jardinera').sku, 'BALC80'); assert.equal(elegirMaceta(con, 'metal', 'jardinera_grande').sku, 'PL30'); assert.equal(elegirMaceta(con, 'metal', 'grande').sku, 'CUBO');
+  assert.equal(elegirMaceta(con, 'barro', 'jardinera').sku, 'ELHO', 'sin jardinera de barro, la más barata'); assert.equal(elegirMaceta(productos, 'barro', 'jardinera'), null);
+  assert.deepEqual(macetasSustituidas({ estilo: 'barro', conjuntos: [{ tamano: 'mediana' }, { tamano: 'jardinera' }] }, con), ['mediana (ligera)', 'jardinera (ligera)']);
+  assert.deepEqual(macetasSustituidas({ estilo: 'ligera', conjuntos: [{ tamano: 'mediana' }, { tamano: 'tierra' }] }, con), []);
+  const c = calcular({ ...ia([conj('pequena', 1, [['romero', 1]])]), suelo: { tipo: 'cesped_artificial', m2: 10 } }, con, especies);
   assert.equal(c.lineas.find((l) => l.producto.sku === 'CESPED').unidades, 6); assert.equal(c.aparte.length, 0);
+  assert.deepEqual(calcular(ia([conj('jardinera', 2, [['romero', 4]])]), productos, especies).faltan, [{ nombre: 'Jardinera', unidades: 2 }]);
+});
+
+test('la luz: una tira que quepa por jardinera y los transformadores justos', () => {
+  const x = { ...ia([conj('jardinera', 2, [['romero', 4]]), conj('jardinera_grande', 5, [['romero', 4]]), conj('pequena', 3, [['romero', 1]])]), estilo: 'metal' };
+  assert.deepEqual(luces(x, con).map((l) => [l.producto.sku, l.unidades]), [['LED40', 2], ['LED90', 5], ['TRAFO', 2]]);
+  assert.deepEqual(luces({ ...x, estilo: 'ligera', conjuntos: [conj('jardinera', 2, [['romero', 1]])] }, con), []); assert.deepEqual(luces(x, productos), []);
+  assert.equal(Math.round(calcular({ ...x, luz: true }, con, especies).total - calcular(x, con, especies).total), 2 * 19 + 5 * 20 + 2 * 54);
+});
+
+test('el goteo llega a todas las macetas', () => {
+  const k = (x) => { const e2 = elegirRiego(ia(x), con); return [e2.producto.sku, e2.unidades]; };
+  assert.deepEqual(k([conj('pequena', 5, [['romero', 1]])]), ['GOTEO15', 1]); assert.deepEqual(k([conj('jardinera', 5, [['romero', 1]])]), ['GOTEO30', 1]); assert.deepEqual(k([conj('jardinera', 9, [['romero', 1]])]), ['GOTEO30', 2]);
+});
+
+test('en un balcón no van jardineras grandes, y en altura se avisa de su peso y del de la grava', () => {
+  const x = ia([conj('jardinera_grande', 9, [['romero', 4]])], { suelo: { tipo: 'grava', m2: 5 } }); const b = { ...r, espacio: 'balcon' }; const g = { ...r, base: ['grava'] };
+  assert.equal(sanearPropuesta(x, b, posibles(b), con).conjuntos[0].tamano, 'jardinera');
+  const s = sanearPropuesta({ ...x, estilo: 'metal' }, g, posibles(g), con); const c = calcular(s, con, especies);
+  assert.equal(s.conjuntos[0].tamano, 'jardinera_grande'); assert.ok(s.conjuntos[0].repeticiones * 1.2 <= 6 + 7); assert.equal(c.pesoMayor, 168);
+  assert.match(avisos(s, g, c).join(' '), /grava pesa.*168 kg/s);
+});
+
+test('se puede cambiar una maceta por una jardinera y se llena con sus plantas', () => {
+  const c = conj('mediana', 2, [['romero', 2], ['lavanda', 1]]);
+  const n = cambiarRecipiente(c, { tamano: 'jardinera', estilo: 'metal' }, especies);
+  assert.deepEqual(n.plantas.map((x) => x.unidades), [3, 2]); assert.equal(n.repeticiones, 2);
+  assert.equal(calcular({ ...ia([n]), estilo: 'barro' }, con, especies).lineas.find((l) => l.grupo === 'Macetas').producto.sku, 'BALC80', 'manda el estilo del grupo');
+  assert.equal(cambiarRecipiente(conj('grande', 1, [['limonero', 1]]), { tamano: 'mediana', estilo: 'barro' }, especies), null, 'un limonero no cabe');
+  assert.deepEqual(macetasSustituidas({ estilo: 'barro', conjuntos: [n] }, con), []);
+  assert.ok(!recipientesPosibles({ ...r, espacio: 'balcon' }, con).some((o) => o.tamano === 'jardinera_grande')); assert.ok(recipientesPosibles(r, con).some((o) => o.producto.sku === 'PL30'));
+  assert.equal(sanearPropuesta(ia([n]), r, posibles(r), con).conjuntos[0].estilo, 'metal', 'se conserva al cambiar una planta');
+});
+
+test('la huella cambia con lo que se ve y no con el texto', () => {
+  const x = ia([conj('pequena', 1, [['romero', 1]])]);
+  assert.equal(huella(x), huella({ ...x, titulo: 'otro', riego: true })); assert.notEqual(huella(x), huella({ ...x, luz: true })); assert.notEqual(huella(x), huella({ ...x, estilo: 'ligera' }));
 });
 
 test('la tierra se compra en los sacos más baratos', () => {
