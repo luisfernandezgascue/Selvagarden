@@ -9,6 +9,8 @@
 //   SUPABASE_URL             https://pjckvtkqzujczwkewgmq.supabase.co
 //   SUPABASE_SERVICE_KEY     service_role key de Supabase
 
+import { detalleProducto } from '../src/lib/producto.js';
+
 export const config = { runtime: 'edge' };
 
 const SHOPIFY_STORE  = process.env.SHOPIFY_STORE_DOMAIN;
@@ -144,10 +146,14 @@ function assertNoUserErrors(label, userErrors) {
 // «en_web» a falso: se ve en la app, pero en Shopify se queda en borrador
 const aLaVenta = (record) => !!record.activo && record.en_web !== false;
 
+// Los nombres nuevos llevan color y medida: si no, dos tamaños se ven iguales en la web.
+// Los del catálogo antiguo, todos en mayúsculas, se quedan como están.
+export const tituloWeb = (r) => (r.nombre && r.nombre !== r.nombre.toUpperCase() ? [r.nombre, detalleProducto(r)].filter(Boolean).join(' · ') : r.nombre);
+
 // ─── Construir input del producto ─────────────────────────────────────────
 function buildProductInput(record) {
   const input = {
-    title: record.nombre,
+    title: tituloWeb(record),
     status: aLaVenta(record) ? 'ACTIVE' : 'DRAFT',
   };
 

@@ -41,22 +41,45 @@ Para ver el detalle o cambiar el tope: Yo, Administración, Diseños de jardín.
   };
 }
 
-/** Avisa por email al pasar del 50, el 80 y el 100 % del tope. Una vez cada uno al año, y nunca rompe la petición del cliente. */
+/** Si este mes se ha pasado de la cantidad elegida y aún no se ha dicho. Si se cambia la cantidad, vuelve a avisar. */
+export function avisoDelMes(g, limite, enviados, hoy = new Date()) {
+  const mes = Number(new Intl.DateTimeFormat('es-ES', { month: 'numeric', timeZone: 'Europe/Madrid' }).format(hoy));
+  const m = (g.meses || []).find((x) => x.mes === mes); const clave = `${g.anio}-mes${mes}-${Number(limite)}`;
+  if (!m || !(limite > 0) || Number(m.coste) <= limite || enviados.includes(clave)) return null;
+  const nombre = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' }).format(hoy);
+  return { clave, asunto: `Diseños de jardín: en ${nombre} ya has pasado de ${n(limite)} $`,
+    texto: `Gasto de inteligencia artificial en ${nombre}: ${n(m.coste, 2)} $. Pediste que te avisara al pasar de ${n(limite)} $.
+
+Este mes: ${n(m.disenos)} diseños y ${n(m.imagenes)} imágenes
+En lo que va de ${g.anio}: ${n(g.coste, 2)} $ de un tope de ${n(g.tope)} $
+Compraron después: ${n(g.compradores)} de ${n(g.clientes)} clientes, por ${n(g.ventas, 2)} €
+
+La app sigue funcionando: este aviso no corta nada.
+Para cambiar la cantidad: Yo, Administración, Diseños de jardín.` };
+}
+
+async function enviar({ asunto, texto }) {
+  if (!process.env.RESEND_API_KEY) { console.error('[gasto] sin RESEND_API_KEY:', asunto); return; }
+  await Promise.all(ADMIN_EMAILS.map(async (to) => {
+    const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || 'Selva Garden <onboarding@resend.dev>', to: [to], subject: asunto, text: texto }) });
+    if (!res.ok) console.error('[gasto] email:', res.status, (await res.text()).slice(0, 200));
+  }));
+}
+
+/** Avisa por email al pasar del 50, el 80 y el 100 % del tope del año, y del límite del mes. Una vez cada uno, y nunca rompe la petición del cliente. */
 export async function avisarGasto(supabase) {
   try {
     const g = await leerGasto(supabase);
-    const { data: a } = await supabase.from('diseno_ajustes').select('avisos').single();
-    const pct = avisoPendiente(g, a?.avisos || []); if (!pct) return null;
+    const { data: a, error } = await supabase.from('diseno_ajustes').select('avisos, aviso_mensual').single();
+    if (error) throw new Error(error.message);
+    const pct = avisoPendiente(g, a.avisos);
+    const lista = [pct && { clave: `${g.anio}-${pct}`, ...textoAviso(g, pct) }, avisoDelMes(g, Number(a.aviso_mensual), a.avisos)].filter(Boolean);
+    if (!lista.length) return [];
     // Se apunta antes de enviar y solo si nadie lo ha cambiado entretanto: así dos peticiones a la vez no mandan dos emails.
-    const { data: mio } = await supabase.from('diseno_ajustes').update({ avisos: [...a.avisos, `${g.anio}-${pct}`] }).eq('id', true).eq('avisos', `{${a.avisos.join(',')}}`).select('id');
-    if (!mio?.length) return null;
-    const { asunto, texto } = textoAviso(g, pct);
-    if (!process.env.RESEND_API_KEY) { console.error('[gasto] sin RESEND_API_KEY:', asunto); return pct; }
-    await Promise.all(ADMIN_EMAILS.map(async (to) => {
-      const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || 'Selva Garden <onboarding@resend.dev>', to: [to], subject: asunto, text: texto }) });
-      if (!res.ok) console.error('[gasto] email:', res.status, (await res.text()).slice(0, 200));
-    }));
-    return pct;
-  } catch (e) { console.error('[gasto] aviso:', e.message); return null; }
+    const { data: mio } = await supabase.from('diseno_ajustes').update({ avisos: [...a.avisos, ...lista.map((x) => x.clave)] }).eq('id', true).eq('avisos', `{${a.avisos.join(',')}}`).select('id');
+    if (!mio?.length) return [];
+    for (const x of lista) await enviar(x);
+    return lista.map((x) => x.clave);
+  } catch (e) { console.error('[gasto] aviso:', e.message); return []; }
 }
