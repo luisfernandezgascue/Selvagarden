@@ -16,7 +16,6 @@ export default function Cart({ onClose }) {
   const subtotal = cart.reduce((s, { product, quantity }) => s + (product.precio_venta || 0) * quantity, 0);
   const loyaltyAmt = subtotal * (discount / 100);
   const finalTotal = subtotal - loyaltyAmt;
-  const puntosGanados = Math.floor(finalTotal / 100) * 10;
 
   async function handleCheckout() {
     setLoading(true);
@@ -41,11 +40,6 @@ export default function Cart({ onClose }) {
           </div>
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 600, color: '#2D5A3D', marginBottom: 10 }}>¡Pedido confirmado!</h2>
           <p style={{ fontSize: 14, color: '#4A4A4A', lineHeight: 1.6, marginBottom: 8 }}>Tu pedido ha sido registrado exitosamente.</p>
-          {puntosGanados > 0 && (
-            <div style={{ background: '#E8F0EA', borderRadius: 12, padding: '10px 20px', marginBottom: 20 }}>
-              <p style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>+{puntosGanados} puntos ganados 🎉</p>
-            </div>
-          )}
           <p style={{ fontSize: 13, color: '#888', marginBottom: 32 }}>Lo tienes en Yo, en Mis pedidos.</p>
           <button onClick={onClose} style={{ background: '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '14px 32px', fontSize: 14, fontWeight: 600 }}>
             Volver a la tienda
@@ -149,19 +143,11 @@ export default function Cart({ onClose }) {
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--c-line-soft)', marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--c-line-soft)' }}>
                 <span style={{ fontSize: 14, fontWeight: 700 }}>Total</span>
                 <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 700, color: '#2D5A3D' }}>{euros(finalTotal)}</span>
               </div>
 
-              {/* Points banner */}
-              <div style={{ background: 'linear-gradient(135deg, #FBF6ED, #F5EDD8)', border: '1px solid rgba(184,149,106,0.25)', borderRadius: 10, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 20 }}>⭐</span>
-                <div>
-                  <p style={{ fontSize: 12, fontWeight: 700, color: '#B8956A' }}>Ganarás {puntosGanados} puntos</p>
-                  <p style={{ fontSize: 10, color: '#6B5A3A', marginTop: 1 }}>Acumulables para tu próxima compra</p>
-                </div>
-              </div>
             </div>
           </div>
 

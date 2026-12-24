@@ -106,7 +106,6 @@ export function CustomerProvider({ children }) {
       cantidad: i.quantity,
     }));
     const total = parseFloat(items.reduce((s, i) => s + i.precio_final * i.cantidad, 0).toFixed(2));
-    const puntos_ganados = Math.floor(total / 100) * 10;
 
     const { data: order, error } = await supabase
       .from('ordenes')
@@ -114,29 +113,7 @@ export function CustomerProvider({ children }) {
       .select().single();
     if (error) throw error;
 
-    const newConsumo = parseFloat(((customer.consumo_anual || 0) + total).toFixed(2));
-    const newPuntos = (customer.puntos || 0) + puntos_ganados;
-    const newNivel = calcNivel(newConsumo);
-    const descuento_activo = nivelInfo(newNivel).descuento;
-
-    await supabase.from('customers').update({
-      consumo_anual: newConsumo,
-      puntos: newPuntos,
-      nivel_lealtad: newNivel,
-      descuento_activo,
-    }).eq('id', customer.id);
-
-    if (puntos_ganados > 0) {
-      await supabase.from('loyalty_transactions').insert({
-        customer_id: customer.id,
-        orden_id: order.id,
-        puntos_ganados,
-        puntos_usados: 0,
-        balance_resultante: newPuntos,
-        origen: 'compra',
-      });
-    }
-
+    // Consumo, nivel y puntos los calcula el servidor cuando haya un pago; la app no puede escribirlos.
     await refreshCustomer();
     setCart([]);
     return order;
