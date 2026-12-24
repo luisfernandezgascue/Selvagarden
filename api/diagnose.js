@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   const { imageBase64, mimeType = 'image/jpeg' } = req.body || {};
   if (!imageBase64) return res.status(400).json({ error: 'imageBase64 required' });
 
-  const systemPrompt = `Eres el experto botanico de Selva Garden, un garden center en España. Analiza esta planta y dime en espanol: 1) Que planta es, 2) Estado de salud 1-10, 3) Problemas detectados, 4) Recomendaciones de cuidado, 5) Producto de nuestra tienda que podria ayudar. Tono amigable y experto. Max 200 palabras.`;
+  const systemPrompt = `Eres el experto botanico de Selva Garden, un garden center en España. Analiza esta planta y dime en espanol: 1) Que planta es, 2) Estado de salud 1-10, 3) Problemas detectados, 4) Recomendaciones de cuidado, 5) Producto de nuestra tienda que podria ayudar. Tono amigable y experto. Max 200 palabras. Escribe en texto plano, sin Markdown: nada de asteriscos ni almohadillas.`;
 
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -46,7 +46,9 @@ export default async function handler(req, res) {
 
     const data = await response.json();
     // La respuesta puede empezar con bloques de razonamiento: se leen solo los de texto.
-    const result = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    // La app la muestra como texto plano, así que se quitan las marcas de Markdown.
+    const result = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
+      .replace(/\*+/g, '').replace(/^#+ /gm, '').trim();
     if (!result) {
       console.error('[diagnose] Respuesta sin texto', MODEL, data.stop_reason);
       return res.status(502).json({ error: MENSAJE_ERROR });
