@@ -28,19 +28,22 @@ export const PREGUNTAS = [
     { v: 'si', t: 'Sí', e: '🚰' }, { v: 'no', t: 'No, regaré a mano', e: '🪣' }] },
   { id: 'presupuesto', corto: 'Presupuesto', titulo: '¿Con qué presupuesto te sentirías cómodo?', ayuda: 'Solo plantas y materiales.', opciones: [
     { v: '150', t: 'Hasta 150 €', e: '🌱' }, { v: '400', t: 'Hasta 400 €', e: '🌿' }, { v: '1000', t: 'Hasta 1.000 €', e: '🌳' }, { v: 'libre', t: 'Prefiero ver opciones', e: '✨' }] },
-  { id: 'fotos', corto: 'Fotos', titulo: 'Enséñame cómo está ahora', ayuda: 'Hasta 4 fotos. Son la base del diseño: así tenemos en cuenta lo que ya hay. No se guardan.' },
+  { id: 'fotos', corto: 'Fotos', titulo: 'Enséñame cómo está ahora', ayuda: 'Hasta 4 fotos. Son la base del diseño, y luego podrás verlo puesto en ellas. Las analiza una inteligencia artificial y no guardamos las originales.' },
 ];
 const P = Object.fromEntries(PREGUNTAS.map((p) => [p.id, p]));
 export const MAX_FOTOS = 4;
+export const IMAGENES_POR_DISENO = 8; // dos vueltas a sus cuatro fotos
 export const PROPUESTAS = { facil: 'Fácil', vivir: 'Para vivirlo', todo_el_ano: 'Todo el año' };
 export const ZONAS = { borde: 'Junto a la barandilla o valla', casa: 'Junto a la pared de la casa', laterales: 'En los laterales', esquinas: 'En las esquinas', centro: 'En el centro' };
-export const ESTILOS = { barro: 'Barro', ligera: 'Blanca ligera', diseno: 'De diseño' };
+export const ESTILOS = { barro: 'Barro', ligera: 'Ligera', diseno: 'De diseño', metal: 'Metal con luz' };
 export const SUELOS = { cesped_artificial: 'Césped artificial', cesped_natural: 'Césped natural', tarima: 'Tarima', grava: 'Grava o piedra' };
 // huecos: cuánta planta cabe. Una pequeña ocupa 1, una mediana 3 y una grande 5.
 export const TAMANOS = {
   pequena: { t: 'Pequeña', cm: 17, min: 15, max: 21, litros: 3, huecos: 1 },
   mediana: { t: 'Mediana', cm: 27, min: 22, max: 34, litros: 10, huecos: 3 },
   grande: { t: 'Grande', cm: 40, min: 35, max: 200, litros: 34, huecos: 7 },
+  jardinera: { t: 'Jardinera', cm: 80, largo: [55, 125], alto: [12, 29], litros: 40, huecos: 5 },
+  jardinera_grande: { t: 'Jardinera grande', cm: 100, largo: [75, 160], alto: [30, 70], litros: 120, huecos: 9 },
   tierra: { t: 'En tierra', cm: 90, litros: 10, huecos: 12 }, // grupo plantado en el suelo, sin maceta: solo en jardín
 };
 const OCUPA = { 1: 1, 2: 3, 3: 5 };
@@ -117,21 +120,22 @@ export function especiesPosibles(r, especies, productos) {
     .sort((a, b) => b.disponible - a.disponible || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-export const nombreConjunto = (tamano) => (tamano === 'tierra' ? 'Grupo plantado en tierra' : `Maceta ${TAMANOS[tamano].t.toLowerCase()}`);
+export const esJardinera = (tamano) => !!TAMANOS[tamano]?.largo;
+export const nombreConjunto = (tamano) => (tamano === 'tierra' ? 'Grupo plantado en tierra' : esJardinera(tamano) ? TAMANOS[tamano].t : `Maceta ${TAMANOS[tamano].t.toLowerCase()}`);
 const deExterior = (p) => p.lugares?.some((l) => l !== 'interior');
-const recipientes = (productos) => productos.filter((p) => (p.tipo === 'maceta' || p.tipo === 'jardinera') && deExterior(p) && p.diametro_cm);
+const recipientes = (productos) => productos.filter((p) => ((p.tipo === 'maceta' && p.diametro_cm >= TAMANOS.pequena.min) || (p.tipo === 'jardinera' && p.largo_cm)) && deExterior(p));
 
 export function estilosDisponibles(productos) {
-  const hay = new Set(recipientes(productos).filter((p) => p.diametro_cm >= TAMANOS.pequena.min).map((p) => p.estilo));
+  const hay = new Set(recipientes(productos).map((p) => p.estilo));
   return Object.keys(ESTILOS).filter((e) => hay.has(e));
 }
 
-/** Maceta del estilo pedido y, si no la hay en esa medida, la más barata que sirva. En el borde, mejor jardinera. */
-export function elegirMaceta(productos, estilo, tamano, zona) {
+/** Maceta o jardinera del estilo pedido y, si no la hay en esa medida, la más barata que sirva. */
+export function elegirMaceta(productos, estilo, tamano) {
   if (tamano === 'tierra') return null;
-  const { min, max } = TAMANOS[tamano];
-  const sirven = recipientes(productos).filter((p) => p.diametro_cm >= min && p.diametro_cm <= max);
-  const orden = (p) => (p.estilo === estilo ? 0 : 2) + (zona === 'borde' ? (p.tipo === 'jardinera' ? 0 : 1) : (p.tipo === 'maceta' ? 0 : 1));
+  const { min, max, largo, alto } = TAMANOS[tamano]; const entre = (n, [a, b]) => n >= a && n <= b;
+  const sirven = recipientes(productos).filter((p) => (largo ? p.tipo === 'jardinera' && entre(p.largo_cm, largo) && entre(p.alto_cm, alto) : p.tipo === 'maceta' && entre(p.diametro_cm, [min, max])));
+  const orden = (p) => (p.estilo === estilo ? 0 : 1);
   return sirven.sort((a, b) => orden(a) - orden(b) || a.precio_venta - b.precio_venta || a.sku.localeCompare(b.sku))[0] || null;
 }
 
@@ -173,9 +177,10 @@ export function sanearPropuesta(ia, r, posibles, productos) {
     if (quedan <= 0) break;
     let tamano = TAMANOS[c.tamano] ? c.tamano : 'mediana';
     if (tamano === 'tierra' && r.espacio !== 'jardin') tamano = 'grande';
+    if (tamano === 'jardinera_grande' && r.espacio === 'balcon') tamano = 'jardinera'; // llena pesa demasiado para un balcón
     const mayor = Math.max(0, ...(c.plantas || []).map((p) => permitidas.get(p.especie)?.tamano || 0));
     if (!mayor) continue;
-    if (mayor === 3 && tamano !== 'tierra') tamano = 'grande'; else if (mayor === 2 && tamano === 'pequena') tamano = 'mediana';
+    if (mayor === 3 && tamano !== 'tierra' && tamano !== 'jardinera_grande') tamano = 'grande'; else if (mayor === 2 && tamano === 'pequena') tamano = 'mediana';
     let libres = TAMANOS[tamano].huecos;
     const plantas = [];
     for (const { especie, unidades } of c.plantas) {
@@ -185,9 +190,10 @@ export function sanearPropuesta(ia, r, posibles, productos) {
       if (n > 0) { plantas.push({ especie, unidades: n }); libres -= n * OCUPA[e.tamano]; }
     }
     if (!plantas.length) continue;
-    const repeticiones = Math.min(entero(c.repeticiones, 1, 10), quedan);
+    const caben = esJardinera(tamano) ? Math.max(1, Math.floor((r.medidas.largo + 2 * r.medidas.fondo) / 1.2)) : 10; // puestas en fila contra los bordes
+    const repeticiones = Math.min(entero(c.repeticiones, 1, 10), quedan, caben);
     quedan -= repeticiones;
-    conjuntos.push({ zona: ZONAS[c.zona] ? c.zona : 'laterales', tamano, repeticiones, plantas, motivo: texto(c.motivo, 200) });
+    conjuntos.push({ zona: ZONAS[c.zona] ? c.zona : 'laterales', tamano, repeticiones, plantas, motivo: texto(c.motivo, 200), ...(ESTILOS[c.estilo] && tamano !== 'tierra' ? { estilo: c.estilo } : {}) });
   }
   const suelo = r.base.includes(ia.suelo?.tipo) && SUELOS[ia.suelo.tipo]
     ? { tipo: ia.suelo.tipo, m2: Math.max(1, Math.min(Math.round(superficie(r)), Math.round(Number(ia.suelo.m2)) || 1)) } : null;
@@ -199,14 +205,57 @@ export function sanearPropuesta(ia, r, posibles, productos) {
   };
 }
 
+/** Todo lo que se puede poner en lugar de una maceta: una opción por medida y estilo. */
+export function recipientesPosibles(r, productos) {
+  const sale = [];
+  for (const tamano of Object.keys(TAMANOS)) {
+    if (tamano === 'tierra' || (tamano === 'jardinera_grande' && r.espacio === 'balcon')) continue;
+    for (const estilo of Object.keys(ESTILOS)) { const m = elegirMaceta(productos, estilo, tamano); if (m?.estilo === estilo) sale.push({ tamano, estilo, producto: m }); }
+  }
+  return sale;
+}
+
+/** Cambia el recipiente de un grupo. Si crece, repite sus plantas pequeñas para llenarlo; si mengua, se quedan las que caben. */
+export function cambiarRecipiente(c, { tamano, estilo }, especies) {
+  const ocupa = (s) => OCUPA[especies.find((e) => e.slug === s)?.tamano || 1];
+  let libres = TAMANOS[tamano].huecos; const plantas = [];
+  for (const x of c.plantas) { const n = Math.min(x.unidades, Math.floor(libres / ocupa(x.especie))); if (n > 0) { plantas.push({ ...x, unidades: n }); libres -= n * ocupa(x.especie); } }
+  if (!plantas.length) return null; // no cabe ninguna
+  const chicas = plantas.filter((x) => ocupa(x.especie) === 1);
+  if (TAMANOS[tamano].huecos > TAMANOS[c.tamano].huecos) for (let i = 0; chicas.length && libres > 0; i++, libres--) chicas[i % chicas.length].unidades += 1;
+  return { ...c, tamano, estilo, plantas, motivo: '' };
+}
+
 /** Medidas en las que no hay maceta del estilo elegido, y con qué se sustituye. */
 export function macetasSustituidas(p, productos) {
   const cambios = new Map();
   for (const c of p.conjuntos) {
-    const m = elegirMaceta(productos, p.estilo, c.tamano, c.zona);
-    if (m && m.estilo !== p.estilo) cambios.set(c.tamano, ESTILOS[m.estilo] || m.estilo);
+    const m = elegirMaceta(productos, c.estilo || p.estilo, c.tamano);
+    if (m && !c.estilo && m.estilo !== p.estilo) cambios.set(c.tamano, ESTILOS[m.estilo] || m.estilo);
   }
   return [...cambios].map(([t, estilo]) => `${TAMANOS[t].t.toLowerCase()} (${String(estilo).toLowerCase()})`);
+}
+
+/** Luz y transformador para las jardineras y macetas que la admiten. Vacío si no hay ninguna o no la vendemos. */
+export function luces(p, productos) {
+  const tiras = productos.filter((x) => x.tipo === 'iluminacion' && x.estilo === 'tira' && x.largo_cm).sort((a, b) => b.largo_cm - a.largo_cm);
+  const trafo = productos.find((x) => x.tipo === 'iluminacion' && x.estilo === 'transformador');
+  if (!tiras.length || !trafo) return [];
+  const usa = new Map(); let n = 0;
+  for (const c of p.conjuntos) {
+    const m = elegirMaceta(productos, c.estilo || p.estilo, c.tamano);
+    const tira = m?.admite_luz && tiras.find((t) => t.largo_cm <= (m.largo_cm || m.diametro_cm));
+    if (tira) { usa.set(tira, (usa.get(tira) || 0) + c.repeticiones); n += c.repeticiones; }
+  }
+  return n ? [...[...usa].map(([producto, unidades]) => ({ producto, unidades })), { producto: trafo, unidades: Math.ceil(n / (trafo.cubre || 6)) }] : [];
+}
+
+/** El equipo de goteo más barato que llega a todas las macetas; en una jardinera hacen falta varios goteros. */
+export function elegirRiego(p, productos) {
+  const kits = productos.filter((x) => x.tipo === 'riego').sort((a, b) => a.precio_venta - b.precio_venta);
+  const puntos = p.conjuntos.reduce((s, c) => s + c.repeticiones * (c.tamano === 'tierra' ? 6 : esJardinera(c.tamano) ? 4 : 1), 0);
+  const kit = kits.find((x) => (x.cubre || Infinity) >= puntos) || kits[kits.length - 1];
+  return kit ? { producto: kit, unidades: Math.ceil(puntos / (kit.cubre || puntos || 1)) || 1 } : null;
 }
 
 /** Lista de la compra, precio, tierra y peso de una propuesta. Es la única fuente del precio. */
@@ -217,11 +266,13 @@ export function calcular(p, productos, especies) {
     lineas.set(producto.id, { producto, grupo, unidades: (ya?.unidades || 0) + unidades });
   };
   const nombre = (slug) => especies.find((e) => e.slug === slug)?.nombre || slug;
-  let litros = 0;
+  let litros = 0; let peso = 0; let pesoMayor = 0;
   for (const c of p.conjuntos) {
-    const maceta = elegirMaceta(productos, p.estilo, c.tamano, c.zona);
-    if (maceta) sumar(maceta, c.repeticiones, 'Macetas'); else if (c.tamano !== 'tierra') faltan.set(`m-${c.tamano}`, { nombre: `Maceta ${TAMANOS[c.tamano].t.toLowerCase()}`, unidades: (faltan.get(`m-${c.tamano}`)?.unidades || 0) + c.repeticiones });
-    litros += (Number(maceta?.litros) || TAMANOS[c.tamano].litros) * c.repeticiones;
+    const maceta = elegirMaceta(productos, c.estilo || p.estilo, c.tamano);
+    if (maceta) sumar(maceta, c.repeticiones, 'Macetas'); else if (c.tamano !== 'tierra') faltan.set(`m-${c.tamano}`, { nombre: nombreConjunto(c.tamano), unidades: (faltan.get(`m-${c.tamano}`)?.unidades || 0) + c.repeticiones });
+    const lleva = Number(maceta?.litros) || TAMANOS[c.tamano].litros;
+    litros += lleva * c.repeticiones;
+    if (c.tamano !== 'tierra') { peso += lleva * 1.4 * c.repeticiones; pesoMayor = Math.max(pesoMayor, lleva * 1.4); } // tierra empapada, planta y maceta: por lo alto
     for (const x of c.plantas) {
       const planta = elegirPlanta(productos, x.especie, c.tamano);
       const n = x.unidades * c.repeticiones;
@@ -230,20 +281,21 @@ export function calcular(p, productos, especies) {
   }
   const tierra = Math.ceil(litros * 1.1); // un 10% más: se asienta y siempre se pierde algo
   for (const s of elegirTierra(productos, tierra)) sumar(s.producto, s.unidades, 'Tierra y riego');
-  const riego = productos.find((x) => x.tipo === 'riego');
-  if (p.riego && riego) sumar(riego, 1, 'Tierra y riego');
+  const riego = p.riego && elegirRiego(p, productos);
+  if (riego) sumar(riego.producto, riego.unidades, 'Tierra y riego');
+  if (p.luz) for (const l of luces(p, productos)) sumar(l.producto, l.unidades, 'Luz');
 
   const aparte = [];
   if (p.suelo) {
     const s = productos.filter((x) => x.tipo === p.suelo.tipo && x.m2 > 0).sort((a, b) => a.precio_venta / a.m2 - b.precio_venta / b.m2)[0];
     if (s) sumar(s, Math.ceil((p.suelo.m2 * 1.1) / s.m2), 'Suelo'); else aparte.push({ nombre: SUELOS[p.suelo.tipo], m2: p.suelo.m2 });
   }
-  const orden = ['Plantas', 'Macetas', 'Suelo', 'Tierra y riego'];
+  const orden = ['Plantas', 'Macetas', 'Luz', 'Suelo', 'Tierra y riego'];
   const lista = [...lineas.values()].sort((a, b) => orden.indexOf(a.grupo) - orden.indexOf(b.grupo) || a.producto.nombre.localeCompare(b.producto.nombre, 'es'));
   return {
     lineas: lista, faltan: [...faltan.values()], aparte, litros: tierra,
     total: Math.round(lista.reduce((s, l) => s + l.producto.precio_venta * l.unidades, 0) * 100) / 100,
-    peso: Math.round(p.conjuntos.reduce((s, c) => s + (c.tamano === 'tierra' ? 0 : TAMANOS[c.tamano].litros * c.repeticiones), 0) * 1.4), // tierra empapada, planta y maceta: por lo alto
+    peso: Math.round(peso), pesoMayor: Math.round(pesoMayor),
     macetas: cuantasMacetas(p),
   };
 }
@@ -282,6 +334,8 @@ export function avisos(p, r, cuenta) {
   const a = [];
   if (sobreEstructura(r)) {
     if (p.suelo?.tipo === 'cesped_natural') a.push('El césped natural con su tierra pesa mucho. Sobre una terraza, un técnico tiene que comprobar antes la estructura y la impermeabilización.');
+    if (p.suelo?.tipo === 'grava') a.push('Una capa de 5 cm de grava pesa unos 80 kg por metro cuadrado. Sobre una terraza, un técnico tiene que comprobar antes la estructura.');
+    if (cuenta.pesoMayor >= 100) a.push(`Cada recipiente grande pesa unos ${cuenta.pesoMayor} kg con la tierra mojada. Pregunta a un técnico antes de ponerlos en una terraza.`);
     const porMetro = cuenta.peso / Math.max(1, superficie(r));
     if (cuenta.peso >= 60) a.push(`Con la tierra mojada son unos ${cuenta.peso} kg. ${porMetro > 45 ? 'Es bastante para este espacio: consulta con un técnico antes de montarlo y ' : ''}${porMetro > 45 ? 'reparte' : 'Reparte'} las macetas junto a las paredes, no en el centro.`);
     if (p.conjuntos.some((c) => c.zona === 'borde')) a.push('Las macetas del borde, siempre por dentro de la barandilla y bien sujetas si hace viento.');
@@ -289,4 +343,11 @@ export function avisos(p, r, cuenta) {
   if (p.quitadas?.length) a.push(`Para no pasar del presupuesto he dejado fuera: ${p.quitadas.join(', ').toLowerCase()}.`);
   if (r.convive.some((c) => c !== 'nadie')) a.push('Solo he usado plantas que constan como seguras para perros y gatos. Aun así, que nadie se las coma, y ante la duda pregúntanos.');
   return a;
+}
+
+/** Cambia cuando cambia lo que se ve: sirve para saber si una imagen ya no corresponde al diseño. */
+export function huella(p) {
+  const t = JSON.stringify([p.estilo, !!p.luz, p.suelo && [p.suelo.tipo, p.suelo.m2], p.conjuntos.map((c) => [c.zona, c.tamano, c.estilo || '', c.repeticiones, c.plantas.map((x) => [x.especie, x.unidades])])]);
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }

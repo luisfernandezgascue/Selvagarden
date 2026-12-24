@@ -141,11 +141,14 @@ function assertNoUserErrors(label, userErrors) {
   }
 }
 
+// «en_web» a falso: se ve en la app, pero en Shopify se queda en borrador
+const aLaVenta = (record) => !!record.activo && record.en_web !== false;
+
 // ─── Construir input del producto ─────────────────────────────────────────
 function buildProductInput(record) {
   const input = {
     title: record.nombre,
-    status: record.activo ? 'ACTIVE' : 'DRAFT',
+    status: aLaVenta(record) ? 'ACTIVE' : 'DRAFT',
   };
 
   // Si Supabase no tiene descripción, no se pisa la que ya exista en Shopify
@@ -218,7 +221,7 @@ async function createProduct(record) {
   const variantId = product.variants.nodes[0]?.id;
 
   if (variantId) await setVariant(product.id, variantId, record, true);
-  if (record.activo) await publish(product.id);
+  if (aLaVenta(record)) await publish(product.id);
 
   // Guardar el ID de Shopify en Supabase para que los próximos cambios sean UPDATE
   if (SUPABASE_URL && SUPABASE_KEY) {
@@ -266,7 +269,7 @@ async function updateProduct(record) {
 
   const variantId = data.productUpdate.product.variants.nodes[0]?.id;
   if (variantId) await setVariant(productId, variantId, record, false);
-  if (record.activo) await publish(productId);
+  if (aLaVenta(record)) await publish(productId);
 
   return { action: 'updated', shopify_product_id: record.shopify_product_id };
 }

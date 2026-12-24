@@ -4,13 +4,13 @@ import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
 import { euros } from '../lib/precio';
 import { nombreProducto, detalleProducto } from '../lib/producto';
-import { prepararFoto } from '../lib/foto';
 import { cargarCatalogoDiseno, listarDisenos, guardarDiseno, pedirDiseno } from '../lib/disenos';
 import {
   PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
-  especiesPosibles, estilosDisponibles, macetasSustituidas, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
+  especiesPosibles, estilosDisponibles, macetasSustituidas, elegirMaceta, recipientesPosibles, cambiarRecipiente, elegirRiego, luces, sanearPropuesta, calcular, avisos, cuantasMacetas, maxMacetas,
 } from '../lib/diseno';
 import Plano, { colorGrupo } from './Plano';
+import Vista, { useFotos } from './Vista';
 
 const BORRADOR = 'selva_diseno_borrador';
 const VACIO = { medidas: { largo: 4, fondo: 2 }, lugar: {}, sol: { sombra: 'nada' } };
@@ -49,20 +49,13 @@ function Medida({ texto, sub, valor, onChange }) {
 }
 
 function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
-  const [error, setError] = useState(''); const [leyendo, setLeyendo] = useState(false); const entrada = useRef();
+  const elegir = useFotos(fotos, setFotos);
   const marcar = (v, sola) => {
     const ya = r[q.id] || [];
     if (ya.includes(v)) return cambiar({ [q.id]: ya.filter((x) => x !== v) });
     const solas = q.opciones.filter((o) => o.sola).map((o) => o.v);
     return cambiar({ [q.id]: sola ? [v] : [...ya.filter((x) => !solas.includes(x)), v] });
   };
-  async function anadirFotos(e) {
-    const todas = [...(e.target.files || [])]; const elegidas = todas.slice(0, MAX_FOTOS - fotos.length); e.target.value = '';
-    if (!elegidas.length) return;
-    setError(''); setLeyendo(true);
-    try { for (const f of elegidas) { const src = await prepararFoto(f, 1400, 950_000); setFotos((l) => [...l, src].slice(0, MAX_FOTOS)); } if (todas.length > elegidas.length) setError(`Caben ${MAX_FOTOS} fotos: nos quedamos con las primeras. Puedes quitar una y poner otra.`); } catch (err) { setError(err.message); }
-    setLeyendo(false);
-  }
   return (
     <>
       <h1>{q.titulo}</h1>
@@ -95,10 +88,10 @@ function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
       {q.id === 'fotos' && <>
         <div className={`dis-fotos${fotos.length ? '' : ' vacio'}`}>
           {fotos.map((f, i) => <div key={i}><img src={f} alt={`Foto ${i + 1} de tu espacio`}/><button type="button" className="quitar" aria-label={`Quitar la foto ${i + 1}`} onClick={() => setFotos((l) => l.filter((_, k) => k !== i))}><Icon.Close size={14}/></button></div>)}
-          {fotos.length < MAX_FOTOS && <button type="button" className="poner" disabled={leyendo} onClick={() => entrada.current?.click()}><Icon.Camera size={24}/>{leyendo ? 'Un momento…' : fotos.length ? `Añadir otra (${fotos.length} de ${MAX_FOTOS})` : 'Añadir fotos de tu espacio'}</button>}
+          {fotos.length < MAX_FOTOS && <button type="button" className="poner" disabled={elegir.leyendo} onClick={elegir.abrir}><Icon.Camera size={24}/>{elegir.leyendo ? 'Un momento…' : fotos.length ? `Añadir otra (${fotos.length} de ${MAX_FOTOS})` : 'Añadir fotos de tu espacio'}</button>}
         </div>
-        <input ref={entrada} type="file" accept="image/*" multiple onChange={anadirFotos} style={{ display: 'none' }}/>
-        {error && <p className="dis-error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+        {elegir.campo}
+        {elegir.error && <p className="dis-error" role="alert" style={{ marginTop: 12 }}>{elegir.error}</p>}
         <p className="ayuda">{fotos.length >= MAX_FOTOS ? `Ya están las ${MAX_FOTOS}. Quita una si quieres cambiarla.` : 'Mejor una general desde la puerta, otra desde el fondo y las esquinas.'}</p>
         <label htmlFor="notas">¿Algo que quieras conservar o que no soportes?</label>
         <textarea id="notas" rows={3} maxLength={300} placeholder="Por ejemplo: la mesa se queda, y nada de geranios" value={r.notas || ''} onChange={(e) => cambiar({ notas: e.target.value })}/>
@@ -107,25 +100,28 @@ function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
   );
 }
 
-function Resultado({ diseno, catalogo, onCambio }) {
+function Resultado({ diseno, catalogo, onCambio, fotos, setFotos }) {
   const { addToCart, discount } = useCustomer();
-  const [k, setK] = useState(0); const [cambiando, setCambiando] = useState(null); const [anadido, setAnadido] = useState(false); const arriba = useRef();
+  const [k, setK] = useState(0); const [cambiando, setCambiando] = useState(null); const [recipiente, setRecipiente] = useState(null); const [anadido, setAnadido] = useState(false); const arriba = useRef();
   const { especies, productos } = catalogo; const r = diseno.respuestas; const { propuestas, entendido } = diseno.resultado;
   const cuentas = useMemo(() => propuestas.map((p) => calcular(p, productos, especies)), [propuestas, productos, especies]);
   const posibles = useMemo(() => especiesPosibles(r, especies, productos), [r, especies, productos]);
   const p = propuestas[k]; const c = cuentas[k]; const pagar = (n) => Math.round(n * (100 - discount) + 1e-6) / 100; // mismo redondeo que el carrito
   const especie = (s) => especies.find((e) => e.slug === s);
-  const riego = productos.find((x) => x.tipo === 'riego'); const lleno = cuantasMacetas(p) >= maxMacetas(r);
+  const riego = elegirRiego(p, productos); const luz = luces(p, productos); const precio = (l) => l.reduce((n, x) => n + x.producto.precio_venta * x.unidades, 0);
+  const lleno = cuantasMacetas(p) >= maxMacetas(r);
 
   const poner = (nueva) => { setAnadido(false); onCambio({ ...diseno.resultado, propuestas: propuestas.map((x, i) => (i === k ? nueva : x)) }); };
   const repetir = (i, n) => poner({ ...p, conjuntos: n < 1 ? p.conjuntos.filter((_, j) => j !== i) : p.conjuntos.map((x, j) => (j === i ? { ...x, repeticiones: n } : x)) });
   function cambiarPlanta(nueva) {
     const { i, vieja } = cambiando;
     const conjuntos = p.conjuntos.map((x, j) => (j === i ? { ...x, motivo: '', plantas: x.plantas.map((y) => (y.especie === vieja ? { ...y, especie: nueva } : y)) } : x));
-    poner({ ...sanearPropuesta({ ...p, conjuntos }, r, posibles, productos), riego: p.riego, suelo: p.suelo, minutos: p.minutos });
+    poner({ ...sanearPropuesta({ ...p, conjuntos }, r, posibles, productos), riego: p.riego, luz: p.luz, suelo: p.suelo, minutos: p.minutos });
     setCambiando(null);
   }
   const sustituidas = macetasSustituidas(p, productos);
+  const estilos = estilosDisponibles(productos).filter((e) => e === p.estilo || p.conjuntos.some((x) => elegirMaceta(productos, e, x.tamano)?.estilo === e)); // solo los que cambian algo
+  const opciones = recipiente === null ? [] : recipientesPosibles(r, productos).map((o) => ({ ...o, nuevo: cambiarRecipiente(p.conjuntos[recipiente], o, especies) })).filter((o) => o.nuevo);
   function todoAlCarrito() { for (const l of c.lineas) addToCart(l.producto, l.unidades); setAnadido(true); }
 
   return (
@@ -136,17 +132,19 @@ function Resultado({ diseno, catalogo, onCambio }) {
       <div className="dis-cuerpo" ref={arriba} style={{ paddingTop: 4 }} role="tabpanel">
         <h1>{p.titulo}</h1>
         <p className="ayuda">{p.idea}</p>
+        <Vista diseno={diseno} p={p} conLuz={!!p.luz && luz.length > 0} fotos={fotos} setFotos={setFotos}/>
         <Plano respuestas={r} propuesta={p}/>
         {k === 0 && entendido && <p className="ayuda">{entendido}</p>}
 
         <h2>Tus plantas</h2>
-        {estilosDisponibles(productos).length > 1 && p.conjuntos.some((x) => x.tamano !== 'tierra') && <div className="dis-seg" style={{ marginBottom: 12 }}>{estilosDisponibles(productos).map((e) => <button key={e} aria-pressed={p.estilo === e} onClick={() => poner({ ...p, estilo: e })}>{ESTILOS[e]}</button>)}</div>}
+        {estilos.length > 1 && p.conjuntos.some((x) => x.tamano !== 'tierra') && <div className="dis-seg" style={{ marginBottom: 12 }}>{estilos.map((e) => <button key={e} aria-pressed={p.estilo === e} onClick={() => poner({ ...p, estilo: e, conjuntos: p.conjuntos.map(({ estilo, ...x }) => x) })}>{ESTILOS[e]}</button>)}</div>}
         {sustituidas.length > 0 && <p className="ayuda" style={{ margin: '-2px 0 12px' }}>En «{ESTILOS[p.estilo].toLowerCase()}» no tenemos todas las medidas. Va en otra: {sustituidas.join(' y ')}.</p>}
         {p.conjuntos.map((x, i) => (
           <section className="dis-conj" key={i}>
             <header>
               <div className="dis-num" style={{ background: colorGrupo(i) }}>{i + 1}</div>
-              <div>{nombreConjunto(x.tamano)}<small>{ZONAS[x.zona]}</small></div>
+              {x.tamano === 'tierra' ? <div>{nombreConjunto(x.tamano)}<small>{ZONAS[x.zona]}</small></div>
+                : <button className="dis-recipiente" aria-label={`Cambiar ${nombreConjunto(x.tamano).toLowerCase()} del grupo ${i + 1}`} onClick={() => setRecipiente(i)}><b>{nombreConjunto(x.tamano)}<Icon.Chevron size={12}/></b><small>{ZONAS[x.zona]}</small></button>}
               <div className="dis-paso">
                 <button aria-label={`Una menos del grupo ${i + 1}`} disabled={p.conjuntos.length === 1 && x.repeticiones === 1} onClick={() => repetir(i, x.repeticiones - 1)}>−</button>
                 <output aria-live="polite">{x.repeticiones}</output>
@@ -157,7 +155,8 @@ function Resultado({ diseno, catalogo, onCambio }) {
             {x.motivo && <p className="motivo">{x.motivo}</p>}
           </section>
         ))}
-        {r.agua === 'si' && riego && <button className="dis-fila" role="switch" aria-checked={!!p.riego} onClick={() => poner({ ...p, riego: !p.riego })}><span>Riego por goteo<small>{euros(riego.precio_venta)} · se conecta al grifo</small></span><span className="dis-interruptor"/></button>}
+        {r.agua === 'si' && riego && <button className="dis-fila" role="switch" aria-checked={!!p.riego} onClick={() => poner({ ...p, riego: !p.riego })}><span>Riego por goteo<small>{euros(precio([riego]))} · se conecta al grifo</small></span><span className="dis-interruptor"/></button>}
+        {luz.length > 0 && <button className="dis-fila" role="switch" aria-checked={!!p.luz} onClick={() => poner({ ...p, luz: !p.luz })}><span>Luz en las jardineras<small>{euros(precio(luz))} · tira led cálida y transformador</small></span><span className="dis-interruptor"/></button>}
         {p.suelo && <div className="dis-fila"><span>{SUELOS[p.suelo.tipo]}<small>Unos {p.suelo.m2} m²</small></span><button onClick={() => poner({ ...p, suelo: null })} style={{ background: 'none', border: 'none', color: 'var(--c-green-dark)', fontWeight: 600, fontSize: 14, minHeight: 44 }}>Quitar</button></div>}
         {avisos(p, r, c).map((a) => <p className="dis-aviso" key={a}>{a}</p>)}
 
@@ -178,6 +177,22 @@ function Resultado({ diseno, catalogo, onCambio }) {
         <p className="ayuda" style={{ fontSize: 13, marginTop: 22 }}>Propuesta orientativa hecha con inteligencia artificial. El precio es el de hoy, sin transporte ni montaje. Tus cambios se guardan solos.</p>
       </div>
       {anadido ? <CartBar/> : <div className="dis-pie"><button className="principal" onClick={todoAlCarrito}>Añadir todo · {euros(pagar(c.total))}</button></div>}
+
+      {recipiente !== null && (
+        <div className="dis-hoja" onClick={() => setRecipiente(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Cambiar recipiente" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>¿Dónde las plantamos?</h2>
+            {opciones.map((o, i) => { const actual = o.tamano === p.conjuntos[recipiente].tamano && o.estilo === (p.conjuntos[recipiente].estilo || p.estilo); return (
+              <div key={`${o.tamano}${o.estilo}`}>
+                {o.tamano !== opciones[i - 1]?.tamano && <h3 className="dis-grupo">{nombreConjunto(o.tamano)}</h3>}
+                <button className="dis-planta" aria-pressed={actual} style={{ background: actual ? 'var(--c-green-light)' : '#fff' }} onClick={() => { poner({ ...p, conjuntos: p.conjuntos.map((x, j) => (j === recipiente ? o.nuevo : x)) }); setRecipiente(null); }}>
+                  <span>{nombreProducto(o.producto)}<small style={{ color: 'var(--c-gray)' }}>{[detalleProducto(o.producto), o.producto.admite_luz && 'admite luz'].filter(Boolean).join(' · ')}</small></span><em>{euros(o.producto.precio_venta)}</em>
+                </button>
+              </div>); })}
+            <button className="suave" style={{ marginTop: 10 }} onClick={() => setRecipiente(null)}>Dejarlo como está</button>
+          </div>
+        </div>
+      )}
 
       {cambiando && (
         <div className="dis-hoja" onClick={() => setCambiando(null)}>
@@ -251,9 +266,9 @@ export default function Disena({ onClose }) {
         {fase === 'inicio' && <>
           <div className="dis-cuerpo">
             <h1 style={{ fontSize: 40 }}>Diseña tu espacio</h1>
-            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín y añade hasta 4 fotos. Te damos tres propuestas con plantas que aguantan ahí, el plano y lo que cuesta cada una.</p>
+            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín y añade hasta 4 fotos. Te damos tres propuestas con plantas que aguantan ahí, lo que cuesta cada una y cómo quedaría en tus fotos.</p>
             {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
-            {guardados.length > 0 && <><h2>Tus diseños</h2>{guardados.map((d) => { const s = resumirRespuestas(d.respuestas); return <button className="dis-guardado" key={d.id} disabled={!catalogo} onClick={() => { setDiseno(d); setFase('resultado'); }}><span style={{ flex: 1 }}>{s.espacio} de {s.medidas}<small>{[d.respuestas.lugar.municipio, new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}</small></span><Icon.Chevron size={16}/></button>; })}</>}
+            {guardados.length > 0 && <><h2>Tus diseños</h2>{guardados.map((d) => { const s = resumirRespuestas(d.respuestas); return <button className="dis-guardado" key={d.id} disabled={!catalogo} onClick={() => { setFotos([]); setDiseno(d); setFase('resultado'); }}><span style={{ flex: 1 }}>{s.espacio} de {s.medidas}<small>{[d.respuestas.lugar.municipio, new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}</small></span><Icon.Chevron size={16}/></button>; })}</>}
             {!guardados.length && <Plano respuestas={{ medidas: { largo: 6, fondo: 3.4 }, uso: ['comer'], sol: { mira: 'este' } }}
               propuesta={{ conjuntos: [{ zona: 'esquinas', tamano: 'grande', repeticiones: 2, plantas: [{ especie: 'a' }] }, { zona: 'borde', tamano: 'mediana', repeticiones: 4, plantas: [{ especie: 'b' }] }, { zona: 'casa', tamano: 'mediana', repeticiones: 2, plantas: [{ especie: 'c' }] }] }}/>}
           </div>
@@ -284,7 +299,7 @@ export default function Disena({ onClose }) {
         </>}
 
         {fase === 'pensando' && <div className="dis-pensando" role="status"><i aria-hidden="true">🌱</i><h1>{PENSANDO[mensaje]}</h1><p className="ayuda">Suele tardar menos de un minuto. No cierres la app.</p></div>}
-        {fase === 'resultado' && diseno && catalogo && <Resultado diseno={diseno} catalogo={catalogo} onCambio={cambiarResultado}/>}
+        {fase === 'resultado' && diseno && catalogo && <Resultado diseno={diseno} catalogo={catalogo} onCambio={cambiarResultado} fotos={fotos} setFotos={setFotos}/>}
       </div>
     </Phone>
   );
