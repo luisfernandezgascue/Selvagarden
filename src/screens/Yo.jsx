@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Phone, TabBar, SectionHeader, iconBtn } from '../components';
 import { Icon } from '../icons';
+import { euros } from '../lib/precio';
 import { signOut } from '../lib/auth';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
@@ -46,8 +47,8 @@ function OrdersModal({ orders, onClose }) {
                   <span style={{ fontSize: 12, fontWeight: 600 }}>Pedido #{order.id?.slice(-6)?.toUpperCase()}</span>
                   <span style={{ fontSize: 11, color: order.estado === 'confirmado' ? '#3D7A55' : '#B8956A', fontWeight: 600 }}>{order.estado}</span>
                 </div>
-                <p style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{new Date(order.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                <p style={{ fontFamily: 'var(--font-serif)', fontSize: 16, fontWeight: 600, color: '#2D5A3D' }}>${order.total?.toFixed(2)}</p>
+                <p style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{new Date(order.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                <p style={{ fontFamily: 'var(--font-serif)', fontSize: 16, fontWeight: 600, color: '#2D5A3D' }}>{euros(order.total)}</p>
               </div>
             ))}
           </div>
@@ -190,7 +191,7 @@ export default function Yo({ onTab }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14, position: 'relative' }}>
               <Stat n={referidosCount} lbl="Referidos"/>
               <Stat n={conversionCount} lbl="Conversiones"/>
-              <Stat n={`$${comision}`} lbl="Comisión" gold/>
+              <Stat n={euros(comision)} lbl="Comisión" gold/>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'rgba(255,255,255,0.7)', borderRadius: 12, padding: '9px 12px', border: '1px dashed rgba(184,149,106,0.3)', position: 'relative' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#2D5A3D', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shareLink}</span>

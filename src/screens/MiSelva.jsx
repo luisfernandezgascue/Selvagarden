@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Phone, TabBar } from '../components';
 import { Icon } from '../icons';
+import { enlaceWhatsApp } from '../lib/contacto';
 import { useCustomer } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { fetchProductWithCare } from '../lib/db';
@@ -102,7 +103,7 @@ function CareModal({ plant, onClose }) {
 
   useEffect(() => {
     if (plant?.product_id) {
-      fetchProductWithCare(plant.product_id).then(data => setCare(data?.plant_care));
+      fetchProductWithCare(plant.product_id).then(data => setCare([data?.plant_care].flat()[0] || null));
     }
   }, [plant?.product_id]);
 
@@ -124,9 +125,9 @@ function CareModal({ plant, onClose }) {
             {care.temperatura && <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center' }}>
               <Icon.Thermo size={18}/><div><p style={{ fontSize: 12, fontWeight: 600 }}>Temperatura</p><p style={{ fontSize: 11, color: '#888' }}>{care.temperatura}</p></div>
             </div>}
-            {care.notas && <div style={{ background: '#E8F0EA', borderRadius: 12, padding: '10px 14px' }}>
-              <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Notas</p>
-              <p style={{ fontSize: 11, color: '#4A4A4A', lineHeight: 1.5 }}>{care.notas}</p>
+            {care.abono && <div style={{ background: '#E8F0EA', borderRadius: 12, padding: '10px 14px' }}>
+              <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Abono</p>
+              <p style={{ fontSize: 11, color: '#4A4A4A', lineHeight: 1.5 }}>{care.abono}</p>
             </div>}
             {care.video_url && (
               videoOpen ? (
@@ -167,7 +168,7 @@ function MisPlantasTab() {
               product_id: item.product_id,
               nombre: item.nombre,
               imagen_url: item.imagen_url || null,
-              fecha: new Date(order.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric' }),
+              fecha: new Date(order.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }),
             });
           });
         }
@@ -345,7 +346,7 @@ function InspiracionTab() {
     }
   }
 
-  const whatsappMsg = result ? encodeURIComponent(`Hola Selva Garden! Me gustaría un ramo similar a este. Análisis: ${result.slice(0, 200)}`) : '';
+  const whatsapp = result ? enlaceWhatsApp(`Hola, Selva Garden. Me gustaría un ramo parecido a este: ${result.slice(0, 200)}`) : null;
 
   return (
     <div style={{ padding: '12px 14px 24px' }}>
@@ -388,14 +389,14 @@ function InspiracionTab() {
         <div style={{ background: '#fff', border: '1px solid var(--c-line)', borderRadius: 16, padding: '18px 16px' }}>
           <p style={{ fontSize: 12, fontWeight: 700, color: '#B8956A', marginBottom: 10 }}>Análisis floral</p>
           <p style={{ fontSize: 13, color: '#333', lineHeight: 1.65, whiteSpace: 'pre-line', marginBottom: 16 }}>{result}</p>
-          <a
-            href={`https://wa.me/584000000000?text=${whatsappMsg}`}
+          {whatsapp && <a
+            href={whatsapp}
             target="_blank"
             rel="noopener noreferrer"
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#25D366', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '13px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}
           >
             Pedir por WhatsApp
-          </a>
+          </a>}
         </div>
       )}
     </div>

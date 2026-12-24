@@ -6,6 +6,7 @@ import { Icon } from '../icons';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchProductWithCare, fetchRelatedProducts } from '../lib/db';
 import { supabase } from '../lib/supabase';
+import { nombreProducto, detalleProducto } from '../lib/producto';
 
 const floatBtn = {
   width: 38, height: 38, borderRadius: '50%',
@@ -14,15 +15,6 @@ const floatBtn = {
   display: 'flex', alignItems: 'center', justifyContent: 'center',
   boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
 };
-
-function SpecRow({ l, r, last }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: last ? 'none' : '1px solid var(--c-line-soft)', fontSize: 12 }}>
-      <span style={{ color: '#888' }}>{l}</span>
-      <span style={{ color: '#1A1A1A', fontWeight: 600 }}>{r}</span>
-    </div>
-  );
-}
 
 export default function Producto({ product: productProp, onBack, onProduct }) {
   const { addToCart, customer, cart, cartCount } = useCustomer();
@@ -81,7 +73,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
   const enCarrito = cart.find(i => i.product.id === product.id)?.quantity || 0;
   const finalPrice = (product.precio_venta || 0) * (1 - discount / 100);
   const subfamily = product.subfamily?.nombre || '';
-  const fullName = [product.nombre, product.color, product.talla].filter(Boolean).join(' ');
+  const detalle = detalleProducto(product);
 
   function handleAddToCart() {
     addToCart(product, unidades);
@@ -119,7 +111,8 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               {subfamily && <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 12, color: '#888', marginBottom: 4 }}>{subfamily}</p>}
-              <h1 className="h-serif" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.1 }}>{fullName}</h1>
+              <h1 className="h-serif" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.1 }}>{nombreProducto(product)}</h1>
+              {detalle && <p style={{ fontSize: 13, color: '#6B5A3A', marginTop: 6 }}>{detalle}</p>}
             </div>
             <div style={{ textAlign: 'right', marginLeft: 10 }}>
               {discount > 0 && <p style={{ fontSize: 11, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(product.precio_venta)}</p>}
@@ -169,11 +162,6 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
             </div>
           )}
 
-          {/* Delivery */}
-          <div style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--c-line)', padding: '4px 14px', marginBottom: 16 }}>
-            <SpecRow l="Entrega" r="2–3 días en España" last/>
-          </div>
-
           {/* Related products */}
           {related.length > 0 && (
             <div style={{ marginBottom: 16 }}>
@@ -199,7 +187,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
                         />
                       </div>
                       <div style={{ padding: '8px 10px 10px' }}>
-                        <p style={{ fontSize: 11, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nombre}</p>
+                        <p style={{ fontSize: 11, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreProducto(p)}</p>
                         <p style={{ fontFamily: 'var(--font-serif)', fontSize: 13, fontWeight: 600, color: '#2D5A3D' }}>{euros(relPrice)}</p>
                       </div>
                     </button>

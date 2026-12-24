@@ -210,7 +210,7 @@ export function OnboardSignup({ onBack, onSignedUp }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
           <InputField label="Nombre" value={nombre} onChange={setNombre} placeholder="Tu nombre completo" autoComplete="name"/>
           <InputField label="Email" type="email" value={email} onChange={setEmail} placeholder="correo@ejemplo.com" autoComplete="email"/>
-          <InputField label="Teléfono" type="tel" value={telefono} onChange={setTelefono} placeholder="+58 414 000 0000" autoComplete="tel"/>
+          <InputField label="Teléfono" type="tel" value={telefono} onChange={setTelefono} placeholder="+34 600 000 000" autoComplete="tel"/>
           <InputField label="Contraseña" type="password" value={password} onChange={setPassword} placeholder="Mínimo 6 caracteres" autoComplete="new-password"/>
         </div>
 
@@ -321,7 +321,7 @@ export function OnboardCardReady({ onNext, customer }) {
   const nombre = customer?.nombre || 'Bienvenido';
   const numeroSocio = customer?.numero_socio || '—';
   const joinDate = customer?.created_at
-    ? new Date(customer.created_at).toLocaleDateString('es-VE', { month: 'short', year: 'numeric' })
+    ? new Date(customer.created_at).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })
     : 'Hoy';
 
   return (

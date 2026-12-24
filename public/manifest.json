@@ -1,7 +1,7 @@
 {
   "name": "Selva Garden",
   "short_name": "Selva",
-  "description": "Tu tienda de plantas en Caracas",
+  "description": "Plantas, flores y todo para cuidarlas",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

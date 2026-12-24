@@ -4,39 +4,15 @@ import { euros } from '../lib/precio';
 import { Icon } from '../icons';
 import { fetchProducts } from '../lib/db';
 import { useCustomer } from '../context/CustomerContext';
+import { nombreProducto, subfamiliasDe } from '../lib/producto';
 
 const FALLBACK_IMG = 'https://picsum.photos/seed/plant/400/400';
 
 const CATEGORY_ORDER = ['flores', 'plantas', 'arreglos', 'materos', 'jardin', 'otros'];
 const CATEGORY_LABELS = {
   flores: 'Flores', plantas: 'Plantas', arreglos: 'Arreglos',
-  materos: 'Materos', jardin: 'Jardin', otros: 'Otros',
+  materos: 'Macetas', jardin: 'Jardín', otros: 'Otros',
 };
-
-const SUBFAMILY_CHIPS = {
-  flores:   ['todas', 'rosas', 'orquideas', 'girasoles', 'follaje'],
-  plantas:  ['todas', 'interior', 'exterior', 'suculentas', 'aromaticas'],
-  arreglos: ['todas', 'ramos', 'boxes', 'centros-mesa', 'ramilletes', 'funerarios'],
-  materos:  ['todas', 'herstera', 'barro', 'cestas', 'plastico'],
-  jardin:   ['todas', 'sustratos', 'vitaminas', 'riego', 'fumigacion', 'herramientas'],
-  otros:    ['todas', 'aromaterapia', 'mascotas', 'packaging'],
-};
-
-const SUBFAMILY_LABELS = {
-  todas: 'Todas', rosas: 'Rosas', orquideas: 'Orquídeas', girasoles: 'Girasoles',
-  follaje: 'Follaje', interior: 'Interior', exterior: 'Exterior',
-  suculentas: 'Suculentas', aromaticas: 'Aromáticas', ramos: 'Ramos',
-  boxes: 'Boxes', 'centros-mesa': 'Centros Mesa', ramilletes: 'Ramilletes',
-  funerarios: 'Funerarios', herstera: 'Herstera', barro: 'Barro',
-  cestas: 'Cestas', plastico: 'Plástico', sustratos: 'Sustratos',
-  vitaminas: 'Vitaminas', riego: 'Riego', fumigacion: 'Fumigación',
-  herramientas: 'Herramientas', aromaterapia: 'Aromaterapia',
-  mascotas: 'Mascotas', packaging: 'Packaging',
-};
-
-function displayName(p) {
-  return p.nombre.charAt(0).toUpperCase() + p.nombre.slice(1).toLowerCase();
-}
 
 function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
   const finalPrice = (product.precio_venta || 0) * (1 - discount / 100);
@@ -54,7 +30,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
       </div>
       <div style={{ padding: '10px 11px 12px' }}>
         {subfamilyName && <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 10, color: '#888', marginBottom: 2 }}>{subfamilyName}</p>}
-        <p onClick={() => onProduct(product)} style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 600, lineHeight: 1.3, marginBottom: 8, height: 30, overflow: 'hidden' }}>{displayName(product)}</p>
+        <p onClick={() => onProduct(product)} style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 600, lineHeight: 1.3, marginBottom: 8, height: 30, overflow: 'hidden' }}>{nombreProducto(product)}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
             <span style={{ fontFamily: 'var(--font-serif)', fontSize: 17, fontWeight: 600, color: '#2D5A3D' }}>{euros(finalPrice)}</span>
@@ -62,7 +38,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
           </div>
           <button
             onClick={e => { e.stopPropagation(); onAddToCart(product); }}
-            aria-label={`Añadir ${displayName(product)} al carrito`}
+            aria-label={`Añadir ${nombreProducto(product)} al carrito`}
             style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: '#2D5A3D', border: 'none', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon.Plus size={14}/>
@@ -111,6 +87,8 @@ export default function Tienda({ onTab, onProduct }) {
     return a.orden - b.orden;
   });
 
+  const subfamilias = cat === 'todos' ? [] : subfamiliasDe(products, cat);
+
   const filtered = products.filter(p => {
     const matchesCat = cat === 'todos' || p.subfamily?.family?.slug === cat;
     const matchesSubcat = subcat === 'todas' || p.subfamily?.slug === subcat;
@@ -144,7 +122,7 @@ export default function Tienda({ onTab, onProduct }) {
               ref={searchRef}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Busca plantas, flores, materos…"
+              placeholder="Busca plantas, flores, macetas…"
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 13, fontFamily: 'var(--font-sans)' }}
             />
             {search && (
@@ -180,19 +158,19 @@ export default function Tienda({ onTab, onProduct }) {
         )}
 
         {/* Subfamily chips — row 2 */}
-        {cat !== 'todos' && SUBFAMILY_CHIPS[cat] && (
+        {subfamilias.length > 1 && (
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 18px', scrollbarWidth: 'none' }}>
-            {SUBFAMILY_CHIPS[cat].map(slug => {
+            {[{ slug: 'todas', nombre: 'Todas' }, ...subfamilias].map(({ slug, nombre }) => {
               const active = subcat === slug;
               return (
-                <button key={slug} onClick={() => setSubcat(slug)} style={{
+                <button key={slug} onClick={() => setSubcat(slug)} aria-pressed={active} style={{
                   flexShrink: 0, border: `1px solid ${active ? '#2D5A3D' : '#E8F0EA'}`,
                   borderRadius: 20, padding: '6px 14px', fontSize: 12,
                   fontFamily: 'var(--font-sans)', fontWeight: active ? 600 : 400,
                   background: active ? '#2D5A3D' : '#F0FAF5',
                   color: active ? '#fff' : '#2D5A3D',
                   cursor: 'pointer',
-                }}>{SUBFAMILY_LABELS[slug] || slug}</button>
+                }}>{nombre}</button>
               );
             })}
           </div>
@@ -201,7 +179,7 @@ export default function Tienda({ onTab, onProduct }) {
         {discount > 0 && (
           <div style={{ margin: '12px 14px 0', padding: '10px 14px', background: '#E8F0EA', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon.Sparkle size={14}/>
-            <span style={{ fontSize: 12, color: '#2D5A3D', fontWeight: 600 }}>{discount}% OFF activo · nivel {['Alhambra','Versailles','Babilonia'][[5,10,15].indexOf(discount)]}</span>
+            <span style={{ fontSize: 12, color: '#2D5A3D', fontWeight: 600 }}>{discount}% de descuento · nivel {['Alhambra','Versailles','Babilonia'][[5,10,15].indexOf(discount)]}</span>
           </div>
         )}
 

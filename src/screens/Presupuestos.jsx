@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { ADMIN_EMAILS } from '../lib/admin';
+import { euros } from '../lib/precio';
 
 const ESTADO_CONFIG = {
   enviado:   { label: 'Enviado',   bg: '#FEF3C7', color: '#92400E' },
@@ -54,7 +55,7 @@ function DetailModal({ p, onClose, onEstadoChange }) {
     setSaving(false);
   }
 
-  const fecha = new Date(p.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const fecha = new Date(p.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
   const otros = Object.keys(ESTADO_CONFIG).filter(e => e !== p.estado);
 
   return (
@@ -88,8 +89,8 @@ function DetailModal({ p, onClose, onEstadoChange }) {
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 60px 70px 80px', gap: 8, padding: '9px 14px', borderTop: '1px solid #F0F2EE', fontSize: 12 }}>
                 <span style={{ color: '#1A1A1A' }}>{item.nombre || item.name}</span>
                 <span style={{ textAlign: 'center', color: '#4A4A4A' }}>{item.cantidad || item.qty}</span>
-                <span style={{ textAlign: 'right', color: '#4A4A4A' }}>${Number(item.precio_unit ?? item.unit ?? 0).toFixed(2)}</span>
-                <span style={{ textAlign: 'right', fontWeight: 600, color: '#2D5A3D' }}>${Number(item.subtotal ?? ((item.qty || item.cantidad) * (item.unit || item.precio_unit)) ?? 0).toFixed(2)}</span>
+                <span style={{ textAlign: 'right', color: '#4A4A4A' }}>{euros(item.precio_unit ?? item.unit)}</span>
+                <span style={{ textAlign: 'right', fontWeight: 600, color: '#2D5A3D' }}>{euros(item.subtotal ?? ((item.qty || item.cantidad) * (item.unit || item.precio_unit)))}</span>
               </div>
             ))}
           </div>
@@ -97,8 +98,8 @@ function DetailModal({ p, onClose, onEstadoChange }) {
           {/* Totals */}
           <div style={{ margin: '0 14px 14px', background: '#fff', borderRadius: 12, border: '1px solid #E8EDE9', padding: '12px 16px' }}>
             {[
-              ['Subtotal', `$${Number(p.subtotal).toFixed(2)}`],
-              [`Servicio (${p.porcentaje_servicio}%) + margen`, `$${Number(p.mano_de_obra).toFixed(2)}`],
+              ['Subtotal', euros(p.subtotal)],
+              [`Servicio (${p.porcentaje_servicio}%) + margen`, euros(p.mano_de_obra)],
             ].map(([l, r]) => (
               <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid #F0F2EE', fontSize: 12, color: '#4A4A4A' }}>
                 <span>{l}</span><span>{r}</span>
@@ -106,7 +107,7 @@ function DetailModal({ p, onClose, onEstadoChange }) {
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0 2px', fontSize: 16, fontWeight: 700, color: '#2D5A3D' }}>
               <span>Total</span>
-              <span style={{ fontFamily: 'Georgia,serif', fontSize: 22 }}>${Number(p.total)}</span>
+              <span style={{ fontFamily: 'Georgia,serif', fontSize: 22 }}>{euros(p.total)}</span>
             </div>
           </div>
 
@@ -226,7 +227,7 @@ export default function Presupuestos() {
           <StatCard value={total} label="Enviados"/>
           <StatCard value={aceptados} label="Aceptados" gold/>
           <StatCard value={`${tasa}%`} label="Conversión"/>
-          <StatCard value={`$${ticketMedio}`} label="Ticket medio" gold/>
+          <StatCard value={euros(ticketMedio)} label="Ticket medio" gold/>
         </div>
 
         {/* Filter tabs */}
@@ -256,7 +257,7 @@ export default function Presupuestos() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {filtered.map(p => {
-              const fecha = new Date(p.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric' });
+              const fecha = new Date(p.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
               return (
                 <button
                   key={p.id}
@@ -273,7 +274,7 @@ export default function Presupuestos() {
                     <span style={{ fontSize: 11, color: '#888' }}>{fecha}{p.cliente_email ? ` · ${p.cliente_email}` : ''}</span>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 18, fontWeight: 700, color: '#2D5A3D', margin: 0 }}>${Number(p.total)}</p>
+                    <p style={{ fontFamily: 'Georgia,serif', fontSize: 18, fontWeight: 700, color: '#2D5A3D', margin: 0 }}>{euros(p.total)}</p>
                     <p style={{ fontSize: 10, color: '#888', margin: '2px 0 0' }}>{(p.items || []).length} elementos</p>
                   </div>
                 </button>

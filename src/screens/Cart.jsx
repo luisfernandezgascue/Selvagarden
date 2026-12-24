@@ -3,6 +3,7 @@ import { Phone } from '../components';
 import { Icon } from '../icons';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { euros } from '../lib/precio';
+import { nombreProducto } from '../lib/producto';
 
 export default function Cart({ onClose }) {
   const { cart, cartCount, updateCartQty, removeFromCart, checkout, customer, discount, cartAvisos } = useCustomer();
@@ -45,7 +46,7 @@ export default function Cart({ onClose }) {
               <p style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>+{puntosGanados} puntos ganados 🎉</p>
             </div>
           )}
-          <p style={{ fontSize: 13, color: '#888', marginBottom: 32 }}>Recibirás confirmación en tu correo.</p>
+          <p style={{ fontSize: 13, color: '#888', marginBottom: 32 }}>Lo tienes en Yo, en Mis pedidos.</p>
           <button onClick={onClose} style={{ background: '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '14px 32px', fontSize: 14, fontWeight: 600 }}>
             Volver a la tienda
           </button>
@@ -108,7 +109,7 @@ export default function Cart({ onClose }) {
                       />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontSize: 13, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4 }}>{product.nombre}</p>
+                      <p style={{ fontSize: 13, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4 }}>{nombreProducto(product)}</p>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 8 }}>
                         <span style={{ fontFamily: 'var(--font-serif)', fontSize: 16, fontWeight: 600, color: '#2D5A3D' }}>{euros(linePrice)}</span>
                         {discount > 0 && <span style={{ fontSize: 10, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(product.precio_venta)}</span>}
@@ -121,7 +122,7 @@ export default function Cart({ onClose }) {
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>{euros(linePrice * quantity)}</span>
-                          <button onClick={() => removeFromCart(product.id)} aria-label={`Quitar ${product.nombre} del carrito`} style={{ background: 'none', border: 'none', color: '#6B5A3A', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <button onClick={() => removeFromCart(product.id)} aria-label={`Quitar ${nombreProducto(product)} del carrito`} style={{ background: 'none', border: 'none', color: '#6B5A3A', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <Icon.Close size={16}/>
                           </button>
                         </div>

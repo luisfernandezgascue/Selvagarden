@@ -1,3 +1,5 @@
+import { nombreProducto } from './producto.js';
+
 // Operaciones del carrito, sin pantalla ni red, para poder probarlas.
 export const MAX_UNIDADES = 99;
 const CLAVE = 'selva_carrito';
@@ -49,8 +51,8 @@ export function ponerAlDia(carrito, vivos) {
   const nuevo = [];
   for (const i of carrito) {
     const p = porId.get(i.product.id);
-    if (!p) { avisos.push(`${i.product.nombre} ya no está disponible y lo hemos quitado.`); continue; }
-    if (Number(p.precio_venta) !== Number(i.product.precio_venta)) avisos.push(`${p.nombre} ha cambiado de precio.`);
+    if (!p) { avisos.push(`${nombreProducto(i.product)} ya no está disponible y lo hemos quitado.`); continue; }
+    if (Number(p.precio_venta) !== Number(i.product.precio_venta)) avisos.push(`${nombreProducto(p)} ha cambiado de precio.`);
     nuevo.push({ ...i, product: { ...i.product, ...p } });
   }
   return { carrito: nuevo, avisos };
