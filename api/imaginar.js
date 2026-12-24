@@ -3,7 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { administrador } from './_lib/admin.js';
 import { leerGasto, avisarGasto } from './_lib/gasto.js';
-import { inventario, planificar, maqueta, pedido, comprobar } from './_lib/escena.js';
+import { inventario, planificar, maqueta, pedido, comprobar, muestrario, seVen } from './_lib/escena.js';
 import { crearImagen, MODELO_IMAGEN } from './_lib/imagen.js';
 import { leerCatalogoDiseno } from '../src/lib/diseno-datos.js';
 import { huella, IMAGENES_POR_DISENO, MAX_FOTOS } from '../src/lib/diseno.js';
@@ -19,14 +19,14 @@ const FOTO_MAX = 1_600_000;
 const INTENTOS = 2;
 
 /** Una foto: dibuja la maqueta, la convierte en foto y la compara con la lista. Si falla, repite una vez y se queda con la mejor. */
-export async function hacerFoto({ foto, sitio, inv, p, r, noche, token }) {
+export async function hacerFoto({ foto, sitio, inv, p, r, noche, token, muestras }) {
   const guia = await maqueta(foto, inv, sitio.recipientes);
   let mejor = null; let gastado = 0; let correccion = '';
   for (let k = 0; k < INTENTOS; k++) {
     let img;
-    try { img = await crearImagen(pedido(p, r, inv, sitio.recipientes, sitio.existentes, noche, correccion), guia, token); } catch (e) { if (mejor) break; throw e; }
+    try { img = await crearImagen(pedido(p, r, inv, sitio.recipientes, sitio.existentes, noche, correccion, muestras?.skus), muestras ? [guia, muestras.hoja] : guia, token); } catch (e) { if (mejor) break; throw e; }
     gastado += img.coste;
-    const v = await comprobar(foto, img.datos.toString('base64'), inv, sitio.recipientes).catch((e) => { console.error('[imaginar] comprobar:', e.message); return { fallos: 0, coste: 0 }; });
+    const v = await comprobar(foto, img.datos.toString('base64'), inv, sitio.recipientes, p.suelo, noche).catch((e) => { console.error('[imaginar] comprobar:', e.message); return { fallos: 0, coste: 0 }; });
     gastado += v.coste;
     if (!mejor || v.fallos < mejor.fallos) mejor = { datos: img.datos, fallos: v.fallos, detalle: v };
     if (v.fallos < 1) break;
@@ -47,9 +47,11 @@ export default async function handler(req, res) {
   const { data: cliente } = sesion?.user ? await supabase.from('customers').select('id').eq('auth_id', sesion.user.id).maybeSingle() : { data: null };
   if (!cliente) return res.status(401).json({ error: 'Entra con tu cuenta para ver tu espacio' });
 
-  const { diseno, propuesta, noche } = req.body || {}; const fotos = (Array.isArray(req.body?.fotos) ? req.body.fotos : []).slice(0, MAX_FOTOS);
+  const { diseno, propuesta, noche, solo } = req.body || {}; const fotos = (Array.isArray(req.body?.fotos) ? req.body.fotos : []).slice(0, MAX_FOTOS);
   if (!fotos.length || fotos.some((f) => typeof f !== 'string' || f.length > FOTO_MAX || !/^[A-Za-z0-9+/]+=*$/.test(f))) return res.status(400).json({ error: 'No se ha podido leer alguna foto. Prueba con otra.' });
-  if (!/^[0-9a-f-]{36}$/i.test(diseno || '')) return res.status(400).json({ error: ERROR });
+  // Se miran todas las fotos para repartir bien, pero se puede pedir que se rehagan solo algunas.
+  const cuales = fotos.map((_, i) => i).filter((i) => !Array.isArray(solo) || solo.includes(i));
+  if (!cuales.length || !/^[0-9a-f-]{36}$/i.test(diseno || '')) return res.status(400).json({ error: ERROR });
 
   // El diseño sale siempre de la base de datos y tiene que ser suyo: del móvil solo llega cuál es.
   const { data: d } = await supabase.from('disenos').select('id, respuestas, resultado').eq('id', diseno).eq('customer_id', cliente.id).eq('estado', 'lista').maybeSingle();
@@ -66,32 +68,32 @@ export default async function handler(req, res) {
   ]);
   const fallo = suyas.error || todas.error || gasto.error;
   if (fallo) { console.error('[imaginar] límite:', fallo.message); return res.status(500).json({ error: ERROR }); }
-  if (!admin && suyas.count + fotos.length > POR_DISENO) return res.status(429).json({ error: suyas.count >= POR_DISENO ? `Este diseño ya tiene sus ${POR_DISENO} imágenes.` : `A este diseño le quedan ${POR_DISENO - suyas.count} de sus ${POR_DISENO} imágenes. Quita alguna foto.` });
+  if (!admin && suyas.count + cuales.length > POR_DISENO) return res.status(429).json({ error: suyas.count >= POR_DISENO ? `Este diseño ya tiene sus ${POR_DISENO} imágenes.` : `A este diseño le quedan ${POR_DISENO - suyas.count} de sus ${POR_DISENO} imágenes. Quita alguna foto.` });
   if (gasto.lleno) return res.status(429).json({ error: 'Ahora mismo no podemos crear más imágenes. Tu diseño sigue guardado.' });
-  if (todas.count + fotos.length > AL_DIA) { console.error('[imaginar] tope diario alcanzado'); return res.status(429).json({ error: 'Hoy ya no podemos crear más imágenes. Vuelve mañana: tu diseño está guardado.' }); }
+  if (todas.count + cuales.length > AL_DIA) { console.error('[imaginar] tope diario alcanzado'); return res.status(429).json({ error: 'Hoy ya no podemos crear más imágenes. Vuelve mañana: tu diseño está guardado.' }); }
 
   // Una fila por foto desde el principio: la app las va mirando y enseña cada una en cuanto está.
   const { data: filas, error: e1 } = await supabase.from('diseno_imagenes')
-    .insert(fotos.map((_, foto) => ({ diseno_id: d.id, customer_id: cliente.id, propuesta, foto, noche: !!noche, huella: huella(p), modelo: MODELO_IMAGEN })))
+    .insert(cuales.map((foto) => ({ diseno_id: d.id, customer_id: cliente.id, propuesta, foto, noche: !!noche, huella: huella(p), modelo: MODELO_IMAGEN })))
     .select('id, propuesta, foto, noche, huella, created_at');
   if (e1) { console.error('[imaginar] guardar:', e1.message); return res.status(500).json({ error: ERROR }); }
   const fila = (i) => filas.find((x) => x.foto === i); const anotar = (id, x) => supabase.from('diseno_imagenes').update(x).eq('id', id);
   try {
     const inv = inventario(p, await leerCatalogoDiseno(supabase));
-    const plan = await planificar(inv, d.respuestas, p, fotos);
-    const salen = await Promise.all(fotos.map(async (foto, i) => {
-      const f = fila(i); const sitio = plan.fotos[i]; const parte = plan.coste / fotos.length;
+    const [plan, muestras] = await Promise.all([planificar(inv, d.respuestas, p, fotos), muestrario(inv)]);
+    const salen = await Promise.all(cuales.map(async (i) => {
+      const foto = fotos[i]; const f = fila(i); const sitio = plan.fotos[i]; const parte = plan.coste / cuales.length;
       try {
         if (!sitio.es_espacio) throw Object.assign(new Error('no es un espacio'), { aviso: FOTO_NO });
         if (!sitio.recipientes.length && !p.suelo) throw Object.assign(new Error('no se ve nada'), { aviso: NO_SE_VE });
-        const img = await hacerFoto({ foto, sitio, inv, p, r: d.respuestas, noche: !!noche, token: pasarela });
+        const img = await hacerFoto({ foto, sitio, inv, p, r: d.respuestas, noche: !!noche, token: pasarela, muestras });
         if (img.fallos >= 1) console.warn('[imaginar] no cuadra del todo:', JSON.stringify(img.detalle));
         const ruta = `${cliente.id}/${d.id}/${f.id}.jpg`;
         const { error: e2 } = await supabase.storage.from('disenos').upload(ruta, img.datos, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (e2) throw new Error(e2.message);
-        const { error: e3 } = await anotar(f.id, { estado: 'lista', ruta, coste: Math.round((img.coste + parte) * 1e6) / 1e6 });
+        const { error: e3 } = await anotar(f.id, { estado: 'lista', ruta, se_ven: seVen(inv, sitio.recipientes), coste: Math.round((img.coste + parte) * 1e6) / 1e6 });
         if (e3) throw new Error(e3.message);
-        return { ...f, ruta };
+        return { ...f, ruta, se_ven: seVen(inv, sitio.recipientes) };
       } catch (e) {
         console.error('[imaginar]', i, e.message);
         await anotar(f.id, { estado: 'error', coste: parte });

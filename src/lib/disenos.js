@@ -35,7 +35,7 @@ const CARPETA = 'disenos';
 
 /** Las imágenes ya creadas de un diseño, con un enlace privado que dura una hora. */
 export async function listarImagenes(disenoId) {
-  const { data, error } = await supabase.from('diseno_imagenes').select('id, propuesta, foto, noche, huella, ruta, created_at')
+  const { data, error } = await supabase.from('diseno_imagenes').select('id, propuesta, foto, noche, huella, ruta, se_ven, created_at')
     .eq('diseno_id', disenoId).eq('estado', 'lista').order('created_at', { ascending: false });
   if (error) { console.error('[disenos] imágenes:', error.message); return []; }
   if (!data.length) return [];
@@ -43,20 +43,20 @@ export async function listarImagenes(disenoId) {
   return data.map((x) => ({ ...x, url: enlaces?.find((y) => y.path === x.ruta)?.signedUrl || null }));
 }
 
-export async function pedirImagen({ diseno, propuesta, foto, indice, noche }) {
+/** Pide el diseño puesto en todas las fotos a la vez, para que las macetas se repartan por el espacio entero. Tarda cerca de un minuto. */
+export async function pedirImagenes({ diseno, propuesta, fotos, noche, solo }) {
   const { data: { session } } = await supabase.auth.getSession();
   let res;
   try {
     res = await fetch('/api/imaginar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-      body: JSON.stringify({ diseno, propuesta, indice, noche, foto: foto.split(',')[1] }),
+      body: JSON.stringify({ diseno, propuesta, noche, solo, fotos: fotos.map((f) => f.split(',')[1]) }),
     });
-  } catch { throw new Error('Se ha cortado la conexión. Vuelve a entrar en el diseño: puede que la imagen ya esté.'); }
+  } catch { throw Object.assign(new Error('Se ha cortado la conexión, pero las imágenes se siguen creando. Vuelve en un minuto.'), { cortada: true }); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'No hemos podido crear la imagen. Inténtalo de nuevo en un rato.');
-  const { data: enlace } = await supabase.storage.from(CARPETA).createSignedUrl(data.ruta, 3600);
-  return { ...data, url: enlace?.signedUrl || null };
+  if (!res.ok) throw new Error(data.error || 'No hemos podido crear las imágenes. Inténtalo de nuevo en un rato.');
+  return data.imagenes;
 }
 
 export async function borrarImagen(ruta) {

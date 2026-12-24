@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { Phone, CartBar, HeartButton } from '../components';
 import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
@@ -6,7 +7,6 @@ import { fetchProductsByIds } from '../lib/db';
 import { euros } from '../lib/precio';
 import { nombreProducto, detalleProducto } from '../lib/producto';
 
-const FALLBACK_IMG = 'https://picsum.photos/seed/plant/400/400';
 
 export default function Favoritos({ onClose, onProduct, onTienda }) {
   const { favoritos, addToCart, discount } = useCustomer();
@@ -39,7 +39,7 @@ export default function Favoritos({ onClose, onProduct, onTienda }) {
         {lista.map(p => (
           <div key={p.id} style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--c-line-soft)', padding: 12, marginBottom: 10, display: 'flex', gap: 12, opacity: p.activo === false ? 0.65 : 1 }}>
             <button onClick={() => onProduct(p)} aria-label={`Ver ${nombreProducto(p)}`} style={{ width: 84, height: 84, padding: 0, border: 'none', borderRadius: 10, overflow: 'hidden', background: '#EDEBE3', flexShrink: 0 }}>
-              <img src={p.imagen_url || FALLBACK_IMG} alt="" onError={e => { e.target.onerror = null; e.target.src = FALLBACK_IMG; }} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}/>
+              <img src={fotoProducto(p)} alt="" onError={siFalla(p)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}/>
             </button>
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

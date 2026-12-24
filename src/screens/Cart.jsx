@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { Phone } from '../components';
 import { Icon } from '../icons';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
@@ -96,9 +97,9 @@ export default function Cart({ onClose }) {
                   <div key={product.id} style={{ background: '#fff', borderRadius: 14, padding: 12, display: 'flex', gap: 12, border: '1px solid var(--c-line-soft)' }}>
                     <div style={{ width: 70, height: 70, borderRadius: 10, background: '#EDEBE3', overflow: 'hidden', flexShrink: 0 }}>
                       <img
-                        src={product.imagen_url || 'https://picsum.photos/seed/plant/200/200'}
+                        src={fotoProducto(product)}
                         alt={product.nombre}
-                        onError={e => { e.target.src = 'https://picsum.photos/seed/plant/200/200'; }}
+                        onError={siFalla(product)}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                     </div>

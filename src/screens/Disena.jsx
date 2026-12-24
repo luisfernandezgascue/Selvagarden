@@ -4,6 +4,7 @@ import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
 import { euros } from '../lib/precio';
 import { nombreProducto, detalleProducto } from '../lib/producto';
+import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { cargarCatalogoDiseno, listarDisenos, guardarDiseno, pedirDiseno } from '../lib/disenos';
 import {
   PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
@@ -100,9 +101,29 @@ function Pregunta({ q, r, cambiar, fotos, setFotos, onAuto }) {
   );
 }
 
+/** Miniatura del producto: al tocarla se ve en grande. */
+function Mini({ producto, onVer }) {
+  return <button type="button" className="dis-mini" aria-label={`Ver ${nombreProducto(producto)} en grande`} onClick={(e) => { e.stopPropagation(); onVer(producto); }}><img src={fotoProducto(producto)} alt="" loading="lazy" onError={siFalla(producto)}/></button>;
+}
+
+function VerProducto({ producto: x, onCerrar }) {
+  return (
+    <div className="dis-hoja" style={{ zIndex: 210 }} onClick={onCerrar}>
+      <div role="dialog" aria-modal="true" aria-label={nombreProducto(x)} onClick={(e) => e.stopPropagation()}>
+        <img className="dis-grande" src={fotoProducto(x)} alt={nombreProducto(x)} onError={siFalla(x)}/>
+        <h2 style={{ margin: '14px 0 2px' }}>{nombreProducto(x)}</h2>
+        <p className="ayuda" style={{ marginTop: 0 }}>{[detalleProducto(x), x.largo_cm && x.ancho_cm ? `${x.largo_cm} × ${x.ancho_cm} × ${x.alto_cm} cm` : null, euros(x.precio_venta)].filter(Boolean).join(' · ')}</p>
+        {x.descripcion && <p className="ayuda">{x.descripcion}</p>}
+        {!x.imagen_url && <p className="ayuda" style={{ fontSize: 13 }}>Es un dibujo: la foto está pendiente.</p>}
+        <button className="principal" style={{ marginTop: 16 }} onClick={onCerrar}>Volver al diseño</button>
+      </div>
+    </div>
+  );
+}
+
 function Resultado({ diseno, catalogo, onCambio, fotos, setFotos }) {
   const { addToCart, discount } = useCustomer();
-  const [k, setK] = useState(0); const [cambiando, setCambiando] = useState(null); const [recipiente, setRecipiente] = useState(null); const [anadido, setAnadido] = useState(false); const arriba = useRef();
+  const [k, setK] = useState(0); const [cambiando, setCambiando] = useState(null); const [recipiente, setRecipiente] = useState(null); const [grande, setGrande] = useState(null); const [anadido, setAnadido] = useState(false); const arriba = useRef();
   const { especies, productos } = catalogo; const r = diseno.respuestas; const { propuestas, entendido } = diseno.resultado;
   const cuentas = useMemo(() => propuestas.map((p) => calcular(p, productos, especies)), [propuestas, productos, especies]);
   const posibles = useMemo(() => especiesPosibles(r, especies, productos), [r, especies, productos]);
@@ -163,8 +184,9 @@ function Resultado({ diseno, catalogo, onCambio, fotos, setFotos }) {
         <h2>Lo que necesitas</h2>
         <div className="dis-lista">
           {c.lineas.map((l, i) => (
-            <div key={l.producto.id} style={{ flexWrap: 'wrap' }}>
+            <div key={l.producto.id} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
               {l.grupo !== c.lineas[i - 1]?.grupo && <h3 style={{ width: '100%', padding: 0 }}>{l.grupo}</h3>}
+              <Mini producto={l.producto} onVer={setGrande}/>
               <span style={{ flex: 1 }}>{l.unidades} × {nombreProducto(l.producto)}{detalleProducto(l.producto) && <small>{detalleProducto(l.producto)}</small>}</span><b>{euros(l.producto.precio_venta * l.unidades)}</b>
             </div>
           ))}
@@ -178,6 +200,8 @@ function Resultado({ diseno, catalogo, onCambio, fotos, setFotos }) {
       </div>
       {anadido ? <CartBar/> : <div className="dis-pie"><button className="principal" onClick={todoAlCarrito}>Añadir todo · {euros(pagar(c.total))}</button></div>}
 
+      {grande && <VerProducto producto={grande} onCerrar={() => setGrande(null)}/>}
+
       {recipiente !== null && (
         <div className="dis-hoja" onClick={() => setRecipiente(null)}>
           <div role="dialog" aria-modal="true" aria-label="Cambiar recipiente" onClick={(e) => e.stopPropagation()}>
@@ -185,9 +209,9 @@ function Resultado({ diseno, catalogo, onCambio, fotos, setFotos }) {
             {opciones.map((o, i) => { const actual = o.tamano === p.conjuntos[recipiente].tamano && o.estilo === (p.conjuntos[recipiente].estilo || p.estilo); return (
               <div key={`${o.tamano}${o.estilo}`}>
                 {o.tamano !== opciones[i - 1]?.tamano && <h3 className="dis-grupo">{nombreConjunto(o.tamano)}</h3>}
-                <button className="dis-planta" aria-pressed={actual} style={{ background: actual ? 'var(--c-green-light)' : '#fff' }} onClick={() => { poner({ ...p, conjuntos: p.conjuntos.map((x, j) => (j === recipiente ? o.nuevo : x)) }); setRecipiente(null); }}>
+                <div className="dis-con-mini"><Mini producto={o.producto} onVer={setGrande}/><button className="dis-planta" aria-pressed={actual} style={{ background: actual ? 'var(--c-green-light)' : '#fff' }} onClick={() => { poner({ ...p, conjuntos: p.conjuntos.map((x, j) => (j === recipiente ? o.nuevo : x)) }); setRecipiente(null); }}>
                   <span>{nombreProducto(o.producto)}<small style={{ color: 'var(--c-gray)' }}>{[detalleProducto(o.producto), o.producto.admite_luz && 'admite luz'].filter(Boolean).join(' · ')}</small></span><em>{euros(o.producto.precio_venta)}</em>
-                </button>
+                </button></div>
               </div>); })}
             <button className="suave" style={{ marginTop: 10 }} onClick={() => setRecipiente(null)}>Dejarlo como está</button>
           </div>

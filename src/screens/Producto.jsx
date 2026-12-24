@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { Phone, CartButton, CartBar, HeartButton, ShareButton } from '../components';
 import { euros } from '../lib/precio';
 import { MAX_UNIDADES } from '../lib/carrito';
@@ -68,7 +69,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
 
   const images = product.imagen_url
     ? [product.imagen_url]
-    : ['https://images.pexels.com/photos/3097770/pexels-photo-3097770.jpeg?auto=compress&w=800'];
+    : [fotoProducto(product)];
 
   const enCarrito = cart.find(i => i.product.id === product.id)?.quantity || 0;
   const finalPrice = (product.precio_venta || 0) * (1 - discount / 100);
@@ -99,7 +100,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
       <div className="scroll">
         {/* Hero image */}
         <div style={{ position: 'relative', height: 430, background: '#EDEBE3' }}>
-          <img src={images[galleryIdx]} alt={product.nombre} onError={e => { e.target.src = 'https://picsum.photos/seed/plant/800/800'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
+          <img src={images[galleryIdx]} alt={product.nombre} onError={siFalla(product)} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
           {images.length > 1 && (
             <div style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
               {images.map((_, i) => (
@@ -184,9 +185,9 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
                     >
                       <div style={{ height: 100, background: '#EDEBE3', overflow: 'hidden' }}>
                         <img
-                          src={p.imagen_url || 'https://picsum.photos/seed/plant/200/200'}
+                          src={fotoProducto(p)}
                           alt={p.nombre}
-                          onError={e => { e.target.src = 'https://picsum.photos/seed/plant/200/200'; }}
+                          onError={siFalla(p)}
                           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { fotoProducto } from '../lib/foto-producto';
 import { Phone, TabBar } from '../components';
 import { Icon } from '../icons';
 import { enlaceWhatsApp } from '../lib/contacto';
@@ -26,7 +27,7 @@ async function requestAndDemo(plant) {
   setTimeout(() => {
     new Notification(`🌿 ${plant.nombre}`, {
       body: `Recordatorio: es hora de revisar tu ${plant.nombre}`,
-      icon: plant.imagen_url || 'https://picsum.photos/seed/plant/64/64',
+      icon: fotoProducto(plant),
     });
   }, 5000);
 }

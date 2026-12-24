@@ -384,7 +384,8 @@ a { text-decoration: none; }
 .vis-foto.creando p { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font: 600 24px/1.2 var(--font-serif); text-align: center; }
 .vis-foto.creando p small { font: 400 14px/1.4 var(--font-sans); margin-top: 4px; }
 .vis-tiras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-.vis-tiras button { position: relative; overflow: hidden; aspect-ratio: 4 / 3; padding: 0; border: 2.5px solid transparent; border-radius: 12px; background: #DDE4DC; }
+.vis-tiras > div { position: relative; }
+.vis-tiras button { position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 2.5px solid transparent; border-radius: 12px; background: #DDE4DC; }
 .vis-tiras button[aria-pressed="true"] { border-color: var(--c-green-dark); }
 .vis-tiras img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 9px; }
 .vis-pie { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
@@ -396,3 +397,9 @@ a { text-decoration: none; }
 .jar-gasto { background: #fff; border-radius: 18px; padding: 16px; } .jar-gasto > p b { font-size: 19px; }
 .jar-gasto .barra { height: 8px; border-radius: 99px; background: rgba(45,90,61,0.14); overflow: hidden; margin: 10px 0 2px; } .jar-gasto .barra div { height: 100%; background: var(--c-green-dark); border-radius: 99px; }
 .jar-gasto form button { width: 100%; min-height: 48px; margin-top: 14px; padding: 0 20px; background: var(--c-green-dark); color: #fff; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.dis .vis-tiras .quitar { position: absolute; top: 0; right: 0; width: 34px; height: 34px; aspect-ratio: auto; border: none; border-radius: 0 12px 0 12px; background: rgba(0,0,0,0.6); color: #fff; display: flex; align-items: center; justify-content: center; }
+.vis-tiras .mas { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; border: 1.5px dashed #9DB5A4; color: var(--c-green-dark); font-size: 13px; font-weight: 600; }
+.vis-pie p b { display: block; font-weight: 600; color: var(--c-black); }
+.dis-mini { width: 52px; height: 52px; flex-shrink: 0; padding: 0; border: none; border-radius: 12px; overflow: hidden; background: #EEF1EA; } .dis-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dis-con-mini { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .dis-con-mini .dis-planta { margin-top: 0; min-height: 52px; }
+.dis-grande { display: block; width: 100%; max-height: 52vh; object-fit: contain; background: #fff; border-radius: 18px; }
