@@ -5,7 +5,7 @@ import {
 } from '../src/lib/diseno.js';
 import sharp from 'sharp';
 import { inventario, pedido, maqueta, seVen } from '../api/_lib/escena.js';
-import { fotoProducto } from '../src/lib/foto-producto.js';
+import { fotoProducto, esOrientativa } from '../src/lib/foto-producto.js';
 import { prepararResultado, instrucciones, mensajeCliente, ESQUEMA } from '../api/disenar.js';
 
 const todos = ['balcon', 'terraza', 'patio', 'jardin'];
@@ -197,4 +197,11 @@ test('un producto sin foto enseña un dibujo suyo, no una foto cualquiera', () =
   const d = (sku, talla, nombre = '') => decodeURIComponent(fotoProducto({ sku, talla, nombre, color: 'AN' }));
   const todos2 = [d('4-LU-4020-AN-J80', 'J80'), d('4-LU-4023-AN-P50', 'P50', 'Maceta Herstera Cube'), d('4-BA-4010-TE-P27', 'P27'), d('4-LU-4024-00-L40', 'L40'), d('5-SL-5020-VE-4M', '4M'), d('5-SL-5021-NA-PK', 'PK'), d('5-SL-5022-BL-20K', '20K'), d('5-RI-5023-00-15', '15'), d('5-SU-5001-00-50L', '50L'), d('2-EX-2032-00-P12', 'P12')];
   assert.equal(new Set(todos2).size, 10); for (const x of todos2) assert.match(x, /^data:image\/svg\+xml,<svg/); assert.doesNotMatch(todos2.join(), /undefined|NaN/);
+});
+
+test('una foto de banco se avisa como orientativa y no sirve de muestra de la maceta', () => {
+  const url = 'https://images.pexels.com/photos/1/pexels-photo-1.jpeg'; assert.equal(esOrientativa({ imagen_url: url }), true); assert.equal(esOrientativa({ imagen_url: 'https://hersteragarden.com/a.jpg' }), false); assert.equal(esOrientativa({}), false);
+  const x = { ...ia([conj('jardinera', 1, [['romero', 4]])]), estilo: 'metal' };
+  assert.equal(inventario(x, { especies, productos: con.map((p) => ({ ...p, imagen_url: url })) })[0].foto, null);
+  assert.equal(inventario(x, { especies, productos: con.map((p) => ({ ...p, imagen_url: 'https://h/a.jpg' })) })[0].foto, 'https://h/a.jpg');
 });

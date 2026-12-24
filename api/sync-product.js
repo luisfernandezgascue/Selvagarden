@@ -69,7 +69,7 @@ export default async function handler(req) {
 
   try {
     const isNew = type === 'INSERT' || !record.shopify_product_id;
-    const result = isNew ? await createProduct(record) : await updateProduct(record);
+    const result = isNew ? await createProduct(record) : await updateProduct(record, type === 'UPDATE' && !!oldRecord && !oldRecord.imagen_url);
     return json({ ok: true, ...result });
   } catch (e) {
     console.error('Sync error:', e);
@@ -203,10 +203,10 @@ async function publish(productId) {
 }
 
 // ─── Crear producto nuevo ─────────────────────────────────────────────────
+const fotoDe = (record) => (record.imagen_url ? [{ originalSource: record.imagen_url, mediaContentType: 'IMAGE', alt: tituloWeb(record) }] : []);
+
 async function createProduct(record) {
-  const media = record.imagen_url
-    ? [{ originalSource: record.imagen_url, mediaContentType: 'IMAGE', alt: record.nombre }]
-    : [];
+  const media = fotoDe(record);
 
   const data = await shopifyGql(
     `mutation productCreate($product: ProductCreateInput!, $media: [CreateMediaInput!]) {
@@ -256,12 +256,13 @@ function toProductGid(id) {
 
 // ─── Actualizar producto existente ────────────────────────────────────────
 // Las imágenes solo se envían al crear, para no duplicarlas en cada UPDATE.
-async function updateProduct(record) {
+/** estrenaFoto: el producto no tenía foto y ahora sí. Si ya tenía, no se toca: en Shopify puede haber fotos mejores. */
+async function updateProduct(record, estrenaFoto) {
   const productId = toProductGid(record.shopify_product_id);
 
   const data = await shopifyGql(
-    `mutation productUpdate($product: ProductUpdateInput!) {
-      productUpdate(product: $product) {
+    `mutation productUpdate($product: ProductUpdateInput!, $media: [CreateMediaInput!]) {
+      productUpdate(product: $product, media: $media) {
         product {
           id
           variants(first: 1) { nodes { id } }
@@ -269,7 +270,7 @@ async function updateProduct(record) {
         userErrors { field message }
       }
     }`,
-    { product: { id: productId, ...buildProductInput(record) } },
+    { product: { id: productId, ...buildProductInput(record) }, media: estrenaFoto ? fotoDe(record) : [] },
   );
   assertNoUserErrors('productUpdate', data.productUpdate.userErrors);
 
