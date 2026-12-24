@@ -41,6 +41,7 @@ export const TAMANOS = {
   pequena: { t: 'Pequeña', cm: 17, min: 15, max: 21, litros: 3, huecos: 1 },
   mediana: { t: 'Mediana', cm: 27, min: 22, max: 34, litros: 10, huecos: 3 },
   grande: { t: 'Grande', cm: 40, min: 35, max: 200, litros: 34, huecos: 7 },
+  tierra: { t: 'En tierra', cm: 90, litros: 10, huecos: 12 }, // grupo plantado en el suelo, sin maceta: solo en jardín
 };
 const OCUPA = { 1: 1, 2: 3, 3: 5 };
 const ALTURA = new Set(['terraza', 'balcon', 'atico']); // espacios sobre una estructura
@@ -116,6 +117,7 @@ export function especiesPosibles(r, especies, productos) {
     .sort((a, b) => b.disponible - a.disponible || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+export const nombreConjunto = (tamano) => (tamano === 'tierra' ? 'Grupo plantado en tierra' : `Maceta ${TAMANOS[tamano].t.toLowerCase()}`);
 const deExterior = (p) => p.lugares?.some((l) => l !== 'interior');
 const recipientes = (productos) => productos.filter((p) => (p.tipo === 'maceta' || p.tipo === 'jardinera') && deExterior(p) && p.diametro_cm);
 
@@ -126,6 +128,7 @@ export function estilosDisponibles(productos) {
 
 /** Maceta del estilo pedido y, si no la hay en esa medida, la más barata que sirva. En el borde, mejor jardinera. */
 export function elegirMaceta(productos, estilo, tamano, zona) {
+  if (tamano === 'tierra') return null;
   const { min, max } = TAMANOS[tamano];
   const sirven = recipientes(productos).filter((p) => p.diametro_cm >= min && p.diametro_cm <= max);
   const orden = (p) => (p.estilo === estilo ? 0 : 2) + (zona === 'borde' ? (p.tipo === 'jardinera' ? 0 : 1) : (p.tipo === 'maceta' ? 0 : 1));
@@ -169,15 +172,16 @@ export function sanearPropuesta(ia, r, posibles, productos) {
   for (const c of (ia.conjuntos || []).slice(0, 7)) {
     if (quedan <= 0) break;
     let tamano = TAMANOS[c.tamano] ? c.tamano : 'mediana';
+    if (tamano === 'tierra' && r.espacio !== 'jardin') tamano = 'grande';
     const mayor = Math.max(0, ...(c.plantas || []).map((p) => permitidas.get(p.especie)?.tamano || 0));
     if (!mayor) continue;
-    if (mayor === 3) tamano = 'grande'; else if (mayor === 2 && tamano === 'pequena') tamano = 'mediana';
+    if (mayor === 3 && tamano !== 'tierra') tamano = 'grande'; else if (mayor === 2 && tamano === 'pequena') tamano = 'mediana';
     let libres = TAMANOS[tamano].huecos;
     const plantas = [];
     for (const { especie, unidades } of c.plantas) {
       const e = permitidas.get(especie);
       if (!e || plantas.some((x) => x.especie === especie)) continue;
-      const n = Math.min(entero(unidades, 1, 7), Math.floor(libres / OCUPA[e.tamano]));
+      const n = Math.min(entero(unidades, 1, 12), Math.floor(libres / OCUPA[e.tamano]));
       if (n > 0) { plantas.push({ especie, unidades: n }); libres -= n * OCUPA[e.tamano]; }
     }
     if (!plantas.length) continue;
@@ -206,7 +210,7 @@ export function calcular(p, productos, especies) {
   let litros = 0;
   for (const c of p.conjuntos) {
     const maceta = elegirMaceta(productos, p.estilo, c.tamano, c.zona);
-    if (maceta) sumar(maceta, c.repeticiones, 'Macetas'); else faltan.set(`m-${c.tamano}`, { nombre: `Maceta ${TAMANOS[c.tamano].t.toLowerCase()}`, unidades: (faltan.get(`m-${c.tamano}`)?.unidades || 0) + c.repeticiones });
+    if (maceta) sumar(maceta, c.repeticiones, 'Macetas'); else if (c.tamano !== 'tierra') faltan.set(`m-${c.tamano}`, { nombre: `Maceta ${TAMANOS[c.tamano].t.toLowerCase()}`, unidades: (faltan.get(`m-${c.tamano}`)?.unidades || 0) + c.repeticiones });
     litros += (Number(maceta?.litros) || TAMANOS[c.tamano].litros) * c.repeticiones;
     for (const x of c.plantas) {
       const planta = elegirPlanta(productos, x.especie, c.tamano);
@@ -229,7 +233,7 @@ export function calcular(p, productos, especies) {
   return {
     lineas: lista, faltan: [...faltan.values()], aparte, litros: tierra,
     total: Math.round(lista.reduce((s, l) => s + l.producto.precio_venta * l.unidades, 0) * 100) / 100,
-    peso: Math.round(litros * 1.4), // tierra empapada, planta y maceta: por lo alto
+    peso: Math.round(p.conjuntos.reduce((s, c) => s + (c.tamano === 'tierra' ? 0 : TAMANOS[c.tamano].litros * c.repeticiones), 0) * 1.4), // tierra empapada, planta y maceta: por lo alto
     macetas: cuantasMacetas(p),
   };
 }
@@ -254,7 +258,13 @@ export function ajustarPresupuesto(p, tope, productos, especies) {
     const entran = con.filter(([, n]) => n <= tope).sort((a, b) => b[1] - a[1]);
     mejor = (entran[0] || con.sort((a, b) => a[1] - b[1])[0])[0];
   }
-  return mejor;
+  // El texto de la IA puede seguir hablando de lo que se ha quitado: se anota y se retiran esos consejos.
+  const queda = new Set(mejor.conjuntos.flatMap((c) => c.plantas.map((x) => x.especie)));
+  const quitadas = [...new Set(p.conjuntos.flatMap((c) => c.plantas.map((x) => x.especie)))].filter((s) => !queda.has(s))
+    .map((s) => especies.find((e) => e.slug === s)?.nombre || s);
+  if (!quitadas.length) return mejor;
+  const habla = (t) => quitadas.some((n) => t.toLowerCase().includes(n.toLowerCase().split(' ')[0]));
+  return { ...mejor, quitadas, cuidados: mejor.cuidados.filter((c) => !habla(c)) };
 }
 
 /** Avisos que no dependen de la IA. */
@@ -266,6 +276,7 @@ export function avisos(p, r, cuenta) {
     if (cuenta.peso >= 60) a.push(`Con la tierra mojada son unos ${cuenta.peso} kg. ${porMetro > 45 ? 'Es bastante para este espacio: consulta con un técnico antes de montarlo y ' : ''}${porMetro > 45 ? 'reparte' : 'Reparte'} las macetas junto a las paredes, no en el centro.`);
     if (p.conjuntos.some((c) => c.zona === 'borde')) a.push('Las macetas del borde, siempre por dentro de la barandilla y bien sujetas si hace viento.');
   }
-  if (r.convive.some((c) => c !== 'nadie')) a.push('He dejado solo plantas que constan como seguras para perros y gatos. Aun así, que no se las coman, y ante la duda pregúntanos.');
+  if (p.quitadas?.length) a.push(`Para no pasar del presupuesto he dejado fuera: ${p.quitadas.join(', ').toLowerCase()}.`);
+  if (r.convive.some((c) => c !== 'nadie')) a.push('Solo he usado plantas que constan como seguras para perros y gatos. Aun así, que nadie se las coma, y ante la duda pregúntanos.');
   return a;
 }

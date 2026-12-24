@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { administrador } from './_lib/admin.js';
 import { leerCatalogoDiseno } from '../src/lib/diseno-datos.js';
 import {
-  validarRespuestas, resumirRespuestas, especiesPosibles, estilosDisponibles, elegirMaceta, sanearPropuesta, ajustarPresupuesto,
+  validarRespuestas, resumirRespuestas, especiesPosibles, estilosDisponibles, elegirMaceta, elegirTierra, sanearPropuesta, ajustarPresupuesto,
   calcular, superficie, topePresupuesto, maxMacetas, sobreEstructura, TAMANOS, ZONAS, ESTILOS, PROPUESTAS, MAX_FOTOS,
 } from '../src/lib/diseno.js';
 
@@ -33,7 +33,9 @@ export const ESQUEMA = objeto({
 
 export function instrucciones(r, posibles, productos) {
   const estilos = estilosDisponibles(productos);
-  const precio = (e, t) => { const m = elegirMaceta(productos, e, t); return m ? `${m.precio_venta} €` : 'no hay'; };
+  const tierra = (t) => elegirTierra(productos, TAMANOS[t].litros * 1.1).reduce((s, x) => s + x.producto.precio_venta * x.unidades, 0);
+  const precio = (e, t) => { const m = elegirMaceta(productos, e, t); return m ? `${Math.round(m.precio_venta + tierra(t))} €` : 'no hay'; };
+  const goteo = r.agua === 'si' && r.tiempo === 'poco' ? productos.find((x) => x.tipo === 'riego') : null;
   const tope = topePresupuesto(r);
   return `Eres paisajista de Selva Garden, un garden center en España. Diseñas espacios exteriores reales, bonitos y fáciles de mantener vivos.
 
@@ -44,12 +46,12 @@ Devuelve exactamente tres propuestas, distintas de verdad entre sí (no la misma
 
 Reglas:
 - Usa solo las especies de la lista, por su código. Prefiere las que tenemos; como mucho dos de las que aún no tenemos por propuesta, y solo si mejoran claramente el diseño.
-- Cada conjunto es una maceta con sus plantas, repetida las veces que diga «repeticiones». Caben: pequena (17 cm) 1 planta pequeña; mediana (27 cm) 3 pequeñas o 1 mediana; grande (40 cm) 1 grande y 2 pequeñas, o 2 medianas, o hasta 7 pequeñas.
+- Cada conjunto es una maceta con sus plantas, repetida las veces que diga «repeticiones». Caben: pequena (17 cm) 1 planta pequeña; mediana (27 cm) 3 pequeñas o 1 mediana; grande (40 cm) 1 grande y 2 pequeñas, o 2 medianas, o hasta 7 pequeñas.${r.espacio === 'jardin' ? '\n- Es un jardín: lo principal va plantado en el suelo, con «tamano» tierra (un grupo de hasta 12 pequeñas, 4 medianas o 2 grandes, sin maceta). Las macetas, solo como detalle cerca de la casa.' : ' No uses «tierra» como tamaño: aquí no se puede plantar en el suelo.'}
 - Junta en una maceta solo plantas con el mismo riego. La menta va siempre sola.
 - Entre 3 y 6 conjuntos por propuesta y no más de ${maxMacetas(r)} macetas en total. Agrupa en vez de repartir macetas sueltas.
 - «suelo»: solo si el cliente lo ha pedido (${r.base.filter((b) => b.startsWith('cesped') || b === 'tarima' || b === 'grava').join(', ') || 'no ha pedido ninguno: pon ninguno y 0'}). No hace falta cubrirlo todo ni ponerlo en las tres.${sobreEstructura(r) ? '\n- El espacio está sobre una estructura: el peso cuenta. No abuses de las macetas grandes y no propongas árboles si no aportan mucho.' : ''}
-- ${tope ? `Presupuesto máximo: ${tope} € por propuesta, con macetas y tierra incluidas. La propuesta facil debe quedar claramente por debajo.` : 'Sin presupuesto máximo: que haya una económica y otra más completa.'}
-- Precio de las macetas por estilo (pequeña, mediana, grande): ${estilos.map((e) => `${e}: ${precio(e, 'pequena')}, ${precio(e, 'mediana')}, ${precio(e, 'grande')}`).join('; ')}.
+- ${tope ? `Presupuesto máximo: ${tope} € por propuesta, todo incluido${goteo ? ` (el riego automático ya gasta ${goteo.precio_venta} €)` : ''}. Suma antes de responder: si te pasas, se recorta tu diseño. La propuesta facil debe quedar claramente por debajo.` : 'Sin presupuesto máximo: que haya una económica y otra más completa.'}
+- Lo que cuesta cada maceta con su tierra, sin plantas, por estilo (pequeña, mediana, grande): ${estilos.map((e) => `${e}: ${precio(e, 'pequena')}, ${precio(e, 'mediana')}, ${precio(e, 'grande')}`).join('; ')}.
 - Ten en cuenta el clima real del municipio: frío, calor de verano, viento dominante y si está expuesto. Si hoy no es época de plantar algo, dilo en los cuidados.
 - Si hay fotos, adáptate a lo que se ve. No describas a personas.
 

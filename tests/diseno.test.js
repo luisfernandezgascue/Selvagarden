@@ -86,6 +86,20 @@ test('se ajusta al presupuesto sin quedarse en nada', () => {
   assert.equal(ajustarPresupuesto(s, null, productos, especies), s);
 });
 
+test('si se recorta por presupuesto, se dice y no quedan consejos de lo que ya no está', () => {
+  const s = sanearPropuesta(ia([conj('pequena', 1, [['romero', 1]]), conj('pequena', 1, [['lavanda', 1]]), conj('grande', 1, [['limonero', 1]])], { cuidados: ['Tapa el limonero', 'Riega poco'] }), r, posibles(r), productos);
+  const a = ajustarPresupuesto(s, 100, productos, especies);
+  assert.deepEqual(a.quitadas, ['Limonero']); assert.deepEqual(a.cuidados, ['Riega poco']); assert.match(avisos(a, r, calcular(a, productos, especies)).join(), /fuera: limonero/);
+});
+
+test('en tierra solo en un jardín: sin maceta y sin contar en el peso', () => {
+  const c = ia([conj('tierra', 2, [['romero', 12]])]);
+  assert.equal(sanearPropuesta(c, r, posibles(r), productos).conjuntos[0].tamano, 'grande');
+  const j = { ...r, espacio: 'jardin' }; const s = sanearPropuesta(c, j, posibles(j), productos); const n = calcular(s, productos, especies);
+  assert.equal(s.conjuntos[0].plantas[0].unidades, 12); assert.equal(n.peso, 0); assert.ok(!n.lineas.some((l) => l.grupo === 'Macetas')); assert.equal(n.faltan.length, 0);
+  assert.match(instrucciones(j, posibles(j), productos), /Es un jardín/);
+});
+
 test('avisa del peso y del césped natural en altura, y no en un jardín', () => {
   const s = { ...ia([conj('grande', 4, [['limonero', 1]], 'borde')]), suelo: { tipo: 'cesped_natural', m2: 10 } };
   const c = calcular(s, productos, especies);
