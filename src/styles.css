@@ -383,7 +383,7 @@ a { text-decoration: none; }
 @keyframes visBrillo { from { background-position: 180% 0; } to { background-position: -80% 0; } }
 .vis-foto.creando p { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font: 600 24px/1.2 var(--font-serif); text-align: center; }
 .vis-foto.creando p small { font: 400 14px/1.4 var(--font-sans); margin-top: 4px; }
-.vis-tiras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.vis-tiras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .vis-tiras button { position: relative; overflow: hidden; aspect-ratio: 4 / 3; padding: 0; border: 2.5px solid transparent; border-radius: 12px; background: #DDE4DC; }
 .vis-tiras button[aria-pressed="true"] { border-color: var(--c-green-dark); }
 .vis-tiras img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 9px; }
@@ -391,3 +391,8 @@ a { text-decoration: none; }
 .vis-pie p { flex: 1; font-size: 13px; line-height: 1.4; color: var(--c-gray); }
 .vis-pie button { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: none; border: none; color: var(--c-green-dark); }
 @media (prefers-reduced-motion: reduce) { .vis-foto.creando::after, .vis-tiras .creando::after { animation: none; } }
+.jar-cifras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.jar-cifras div { background: #fff; border-radius: 16px; padding: 14px; } .jar-cifras b { display: block; font: 600 28px/1.1 var(--font-serif); color: var(--c-green-dark); font-variant-numeric: tabular-nums; } .jar-cifras span { font-size: 13px; line-height: 1.35; color: var(--c-gray); }
+.jar-gasto { background: #fff; border-radius: 18px; padding: 16px; } .jar-gasto > p b { font-size: 19px; }
+.jar-gasto .barra { height: 8px; border-radius: 99px; background: rgba(45,90,61,0.14); overflow: hidden; margin: 10px 0 2px; } .jar-gasto .barra div { height: 100%; background: var(--c-green-dark); border-radius: 99px; }
+.jar-gasto form > div { display: flex; gap: 8px; } .jar-gasto form button { flex-shrink: 0; min-height: 48px; padding: 0 20px; background: var(--c-green-dark); color: #fff; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; }

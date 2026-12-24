@@ -2,6 +2,7 @@
 // Solo con sesión, con un límite de diseños al mes. Las fotos se usan y no se guardan.
 import { createClient } from '@supabase/supabase-js';
 import { administrador } from './_lib/admin.js';
+import { coste, leerGasto, avisarGasto } from './_lib/gasto.js';
 import { leerCatalogoDiseno } from '../src/lib/diseno-datos.js';
 import {
   validarRespuestas, resumirRespuestas, especiesPosibles, estilosDisponibles, elegirMaceta, elegirTierra, elegirRiego, luces, sanearPropuesta, ajustarPresupuesto,
@@ -119,7 +120,7 @@ export async function pedirDiseno(r, fotos, catalogo, apiKey) {
   const ia = JSON.parse(data.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   const resultado = prepararResultado(ia, r, catalogo);
   if (!resultado.propuestas.length) throw new Error('Ninguna propuesta válida');
-  return resultado;
+  return { ...resultado, coste: coste(MODEL, data.usage) };
 }
 
 export default async function handler(req, res) {
@@ -148,13 +149,17 @@ export default async function handler(req, res) {
   const esAdmin = !!(await administrador(req, supabase));
   if (!esAdmin && usados >= AL_MES) return res.status(429).json({ error: `Ya has hecho tus ${AL_MES} diseños de este mes. Puedes seguir retocando los que tienes guardados.` });
 
+  try { if ((await leerGasto(supabase)).lleno) return res.status(429).json({ error: 'Ahora mismo no podemos hacer más diseños nuevos. Los que tienes guardados siguen aquí.' }); }
+  catch (e) { console.error('[disenar]', e.message); return res.status(500).json({ error: ERROR }); }
+
   const { data: fila, error: e2 } = await supabase.from('disenos').insert({ customer_id: cliente.id, respuestas: r, modelo: MODEL }).select('id').single();
   if (e2) { console.error('[disenar] guardar:', e2.message); return res.status(500).json({ error: ERROR }); }
   try {
     const catalogo = await leerCatalogoDiseno(supabase);
-    const resultado = await pedirDiseno(r, fotos, catalogo, ANTHROPIC_API_KEY);
-    const { error } = await supabase.from('disenos').update({ estado: 'lista', resultado }).eq('id', fila.id);
+    const { coste: gastado, ...resultado } = await pedirDiseno(r, fotos, catalogo, ANTHROPIC_API_KEY);
+    const { error } = await supabase.from('disenos').update({ estado: 'lista', resultado, coste: gastado }).eq('id', fila.id);
     if (error) throw new Error(error.message);
+    await avisarGasto(supabase);
     return res.status(200).json({ id: fila.id, respuestas: r, resultado, restantes: esAdmin ? null : AL_MES - usados - 1 });
   } catch (e) {
     console.error('[disenar]', e.message);

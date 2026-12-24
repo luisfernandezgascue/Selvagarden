@@ -28,11 +28,11 @@ export const PREGUNTAS = [
     { v: 'si', t: 'Sí', e: '🚰' }, { v: 'no', t: 'No, regaré a mano', e: '🪣' }] },
   { id: 'presupuesto', corto: 'Presupuesto', titulo: '¿Con qué presupuesto te sentirías cómodo?', ayuda: 'Solo plantas y materiales.', opciones: [
     { v: '150', t: 'Hasta 150 €', e: '🌱' }, { v: '400', t: 'Hasta 400 €', e: '🌿' }, { v: '1000', t: 'Hasta 1.000 €', e: '🌳' }, { v: 'libre', t: 'Prefiero ver opciones', e: '✨' }] },
-  { id: 'fotos', corto: 'Fotos', titulo: 'Enséñame cómo está ahora', ayuda: 'Hasta 4 fotos. Son la base del diseño, y luego podrás verlo puesto en ellas. Las analiza una inteligencia artificial y no guardamos las originales.' },
+  { id: 'fotos', corto: 'Fotos', titulo: 'Enséñame cómo está ahora', ayuda: 'Hasta 3 fotos. Son la base del diseño, y luego podrás verlo puesto en ellas. Las analiza una inteligencia artificial y no guardamos las originales.' },
 ];
 const P = Object.fromEntries(PREGUNTAS.map((p) => [p.id, p]));
-export const MAX_FOTOS = 4;
-export const IMAGENES_POR_DISENO = 8; // dos vueltas a sus cuatro fotos
+export const MAX_FOTOS = 3;
+export const IMAGENES_POR_DISENO = 6; // dos vueltas a sus tres fotos
 export const PROPUESTAS = { facil: 'Fácil', vivir: 'Para vivirlo', todo_el_ano: 'Todo el año' };
 export const ZONAS = { borde: 'Junto a la barandilla o valla', casa: 'Junto a la pared de la casa', laterales: 'En los laterales', esquinas: 'En las esquinas', centro: 'En el centro' };
 export const ESTILOS = { barro: 'Barro', ligera: 'Ligera', diseno: 'De diseño', metal: 'Metal con luz' };

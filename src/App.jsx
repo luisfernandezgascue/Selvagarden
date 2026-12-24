@@ -14,6 +14,7 @@ import Calculadora from './screens/Calculadora';
 import Cart from './screens/Cart';
 import Favoritos from './screens/Favoritos';
 import Disena from './screens/Disena';
+import Jardines from './screens/Jardines';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
 
@@ -113,13 +114,14 @@ function AppInner() {
   else if (view === 'onboard-login') content = <OnboardLogin onBack={() => setView('onboard1')}/>;
   else if (view === 'onboard3')      content = <OnboardCardReady customer={customer} onNext={() => setView('main')}/>;
   else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
+  else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'selva') content = <MiSelva onTab={goTab} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
-    if (tab === 'me')    content = <Yo onTab={goTab}/>;
+    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')}/>;
   }
 
   return (

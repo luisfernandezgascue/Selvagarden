@@ -26,6 +26,7 @@ export function describirEscena(p, r, { especies, productos }, noche) {
   const nombre = (s) => { const e = especies.find((x) => x.slug === s); return e ? `${e.nombre} (${e.botanico})` : s; };
   const alto = (s) => ({ 1: '20-30 cm tall', 2: '50-70 cm tall', 3: '110-140 cm tall' }[especies.find((x) => x.slug === s)?.tamano] || '');
   const conLuz = p.luz && luces(p, productos).length > 0;
+  const cuantas = p.conjuntos.filter((c) => c.tamano !== 'tierra').reduce((n, c) => n + c.repeticiones, 0);
   const lineas = p.conjuntos.map((c) => `- ${c.repeticiones} x ${recipiente(c, c.estilo || p.estilo, productos)}; ${DONDE[c.zona]}. In each one: ${c.plantas.map((x) => `${x.unidades} ${nombre(x.especie)}, ${alto(x.especie)}`).join('; ')}.`);
   if (p.suelo) lineas.push(`- Floor: about ${p.suelo.m2} of the ${superficie(r)} square metres covered with ${SUELO[p.suelo.tipo]}.`);
   if (conLuz) lineas.push('- A slim warm white LED strip (3000 K) along the lower edge of every steel planter.');
@@ -35,7 +36,8 @@ Keep the photo recognisable: same camera position, framing, lens, walls, floor, 
 
 Add only what is on this list, at true scale. The space is ${r.medidas.largo} m wide along the house and ${r.medidas.fondo} m deep. If part of it falls outside this photo, show only what this angle would show; never squeeze everything in.
 ${lineas.join('\n')}
-
+${cuantas ? `In total there are exactly ${cuantas} new container${cuantas === 1 ? '' : 's'}: count them, and do not add extra ones. Use chair seats (about 45 cm high) and floor tiles as the scale reference, so a 25 cm high planter is clearly lower than a chair seat.
+` : ''}
 ${noche ? `Change the light to dusk, just after sunset, with a soft blue sky.${conLuz ? ' The LED strips are on and give a gentle warm glow on the floor and the leaves.' : ' Only the light already present in the photo.'}` : 'Keep the same daylight, weather and shadows direction as the photo.'}
 Plants look healthy and real, as they would one season after planting: not overgrown, no plants that are not on the list. Photorealistic, with matching perspective, shadows and contact with the floor.`;
 }

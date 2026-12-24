@@ -266,7 +266,7 @@ export default function Disena({ onClose }) {
         {fase === 'inicio' && <>
           <div className="dis-cuerpo">
             <h1 style={{ fontSize: 40 }}>Diseña tu espacio</h1>
-            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín y añade hasta 4 fotos. Te damos tres propuestas con plantas que aguantan ahí, lo que cuesta cada una y cómo quedaría en tus fotos.</p>
+            <p className="ayuda" style={{ fontSize: 17 }}>Contesta unas preguntas sobre tu terraza, balcón, patio o jardín y añade hasta 3 fotos. Te damos tres propuestas con plantas que aguantan ahí, lo que cuesta cada una y cómo quedaría en tus fotos.</p>
             {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
             {guardados.length > 0 && <><h2>Tus diseños</h2>{guardados.map((d) => { const s = resumirRespuestas(d.respuestas); return <button className="dis-guardado" key={d.id} disabled={!catalogo} onClick={() => { setFotos([]); setDiseno(d); setFase('resultado'); }}><span style={{ flex: 1 }}>{s.espacio} de {s.medidas}<small>{[d.respuestas.lugar.municipio, new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ')}</small></span><Icon.Chevron size={16}/></button>; })}</>}
             {!guardados.length && <Plano respuestas={{ medidas: { largo: 6, fondo: 3.4 }, uso: ['comer'], sol: { mira: 'este' } }}

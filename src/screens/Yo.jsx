@@ -112,7 +112,7 @@ function SyncButton() {
   );
 }
 
-export default function Yo({ onTab }) {
+export default function Yo({ onTab, onJardines }) {
   const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -232,6 +232,17 @@ export default function Yo({ onTab }) {
           <>
             <SectionHeader title="Administración"/>
             <div style={{ padding: '0 14px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                onClick={onJardines}
+                style={{ width: '100%', background: '#fff', border: '1px solid var(--c-line)', borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left' }}
+              >
+                <div style={{ width: 34, height: 34, borderRadius: 10, background: '#E8F0EA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>🌿</div>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600 }}>Diseños de jardín</p>
+                  <p style={{ fontSize: 10, color: '#888', marginTop: 1 }}>Cuántos se hacen, qué cuestan y quién compra después</p>
+                </div>
+                <Icon.Chevron size={14}/>
+              </button>
               <button
                 onClick={() => window.open('/etiquetas', '_blank')}
                 style={{ width: '100%', background: '#fff', border: '1px solid var(--c-line)', borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left' }}

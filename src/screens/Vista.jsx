@@ -6,7 +6,7 @@ import { prepararFoto } from '../lib/foto';
 import { guardarDiseno, listarImagenes, pedirImagen, borrarImagen } from '../lib/disenos';
 import { huella, IMAGENES_POR_DISENO, MAX_FOTOS } from '../lib/diseno';
 
-/** Elegir hasta cuatro fotos. Se reducen en el móvil antes de enviarlas. */
+/** Elegir hasta tres fotos. Se reducen en el móvil antes de enviarlas. */
 export function useFotos(fotos, setFotos) {
   const [error, setError] = useState(''); const [leyendo, setLeyendo] = useState(false); const entrada = useRef();
   async function anadir(e) {
