@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Phone, TabBar } from '../components';
 import { Icon } from '../icons';
+import { enlaceWhatsApp } from '../lib/contacto';
 import { useCustomer } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { fetchProductWithCare } from '../lib/db';
+import { prepararFoto } from '../lib/foto';
 
 const REMINDERS_KEY = 'selva_reminders';
 
@@ -101,7 +103,7 @@ function CareModal({ plant, onClose }) {
 
   useEffect(() => {
     if (plant?.product_id) {
-      fetchProductWithCare(plant.product_id).then(data => setCare(data?.plant_care));
+      fetchProductWithCare(plant.product_id).then(data => setCare([data?.plant_care].flat()[0] || null));
     }
   }, [plant?.product_id]);
 
@@ -123,9 +125,9 @@ function CareModal({ plant, onClose }) {
             {care.temperatura && <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center' }}>
               <Icon.Thermo size={18}/><div><p style={{ fontSize: 12, fontWeight: 600 }}>Temperatura</p><p style={{ fontSize: 11, color: '#888' }}>{care.temperatura}</p></div>
             </div>}
-            {care.notas && <div style={{ background: '#E8F0EA', borderRadius: 12, padding: '10px 14px' }}>
-              <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Notas</p>
-              <p style={{ fontSize: 11, color: '#4A4A4A', lineHeight: 1.5 }}>{care.notas}</p>
+            {care.abono && <div style={{ background: '#E8F0EA', borderRadius: 12, padding: '10px 14px' }}>
+              <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Abono</p>
+              <p style={{ fontSize: 11, color: '#4A4A4A', lineHeight: 1.5 }}>{care.abono}</p>
             </div>}
             {care.video_url && (
               videoOpen ? (
@@ -166,7 +168,7 @@ function MisPlantasTab() {
               product_id: item.product_id,
               nombre: item.nombre,
               imagen_url: item.imagen_url || null,
-              fecha: new Date(order.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric' }),
+              fecha: new Date(order.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }),
             });
           });
         }
@@ -203,18 +205,26 @@ function DiagnosticarTab() {
   const { customer } = useCustomer();
   const fileRef = useRef();
   const [preview, setPreview] = useState(null);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  function handleFile(e) {
+  async function handleFile(e) {
     const file = e.target.files?.[0];
+    e.target.value = ''; // permite volver a elegir la misma foto
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreview({ src: ev.target.result, file });
-    reader.readAsDataURL(file);
+    setPreview(null);
     setResult(null);
     setError(null);
+    setPreparing(true);
+    try {
+      setPreview({ src: await prepararFoto(file) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function handleDiagnose() {
@@ -223,13 +233,12 @@ function DiagnosticarTab() {
     setError(null);
     try {
       const base64 = preview.src.split(',')[1];
-      const mimeType = preview.file.type || 'image/jpeg';
       const res = await fetch('/api/diagnose', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Error en el diagnóstico');
       setResult(data.result || data.diagnosis);
     } catch (e) {
@@ -250,9 +259,10 @@ function DiagnosticarTab() {
         <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }}/>
         <button
           onClick={() => fileRef.current?.click()}
+          disabled={preparing || loading}
           style={{ background: '#F0FAF5', color: '#2D5A3D', border: '1.5px dashed #A8D5B5', borderRadius: 12, padding: '14px 24px', fontSize: 13, fontWeight: 600, width: '100%' }}
         >
-          {preview ? 'Cambiar foto' : 'Subir foto de tu planta'}
+          {preparing ? 'Preparando la foto…' : preview ? 'Cambiar foto' : 'Subir foto de tu planta'}
         </button>
       </div>
 
@@ -293,18 +303,26 @@ function DiagnosticarTab() {
 function InspiracionTab() {
   const fileRef = useRef();
   const [preview, setPreview] = useState(null);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
-  function handleFile(e) {
+  async function handleFile(e) {
     const file = e.target.files?.[0];
+    e.target.value = ''; // permite volver a elegir la misma foto
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreview({ src: ev.target.result, file });
-    reader.readAsDataURL(file);
+    setPreview(null);
     setResult(null);
     setError(null);
+    setPreparing(true);
+    try {
+      setPreview({ src: await prepararFoto(file) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function handleAnalyze() {
@@ -313,13 +331,12 @@ function InspiracionTab() {
     setError(null);
     try {
       const base64 = preview.src.split(',')[1];
-      const mimeType = preview.file.type || 'image/jpeg';
       const res = await fetch('/api/ramo-inspiration', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Error en el análisis');
       setResult(data.result || data.analysis);
     } catch (e) {
@@ -329,7 +346,7 @@ function InspiracionTab() {
     }
   }
 
-  const whatsappMsg = result ? encodeURIComponent(`Hola Selva Garden! Me gustaría un ramo similar a este. Análisis: ${result.slice(0, 200)}`) : '';
+  const whatsapp = result ? enlaceWhatsApp(`Hola, Selva Garden. Me gustaría un ramo parecido a este: ${result.slice(0, 200)}`) : null;
 
   return (
     <div style={{ padding: '12px 14px 24px' }}>
@@ -342,9 +359,10 @@ function InspiracionTab() {
         <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }}/>
         <button
           onClick={() => fileRef.current?.click()}
+          disabled={preparing || loading}
           style={{ background: '#FBF6ED', color: '#B8956A', border: '1.5px dashed rgba(184,149,106,0.4)', borderRadius: 12, padding: '14px 24px', fontSize: 13, fontWeight: 600, width: '100%' }}
         >
-          {preview ? 'Cambiar foto' : 'Subir foto de inspiración'}
+          {preparing ? 'Preparando la foto…' : preview ? 'Cambiar foto' : 'Subir foto de inspiración'}
         </button>
       </div>
 
@@ -371,14 +389,14 @@ function InspiracionTab() {
         <div style={{ background: '#fff', border: '1px solid var(--c-line)', borderRadius: 16, padding: '18px 16px' }}>
           <p style={{ fontSize: 12, fontWeight: 700, color: '#B8956A', marginBottom: 10 }}>Análisis floral</p>
           <p style={{ fontSize: 13, color: '#333', lineHeight: 1.65, whiteSpace: 'pre-line', marginBottom: 16 }}>{result}</p>
-          <a
-            href={`https://wa.me/584000000000?text=${whatsappMsg}`}
+          {whatsapp && <a
+            href={whatsapp}
             target="_blank"
             rel="noopener noreferrer"
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#25D366', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '13px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}
           >
             Pedir por WhatsApp
-          </a>
+          </a>}
         </div>
       )}
     </div>
@@ -458,7 +476,7 @@ const SECTIONS = [
   { id: 'cuidados',     label: 'Cuidados',       sub: 'Guías y videos',           emoji: '📹', bg: '#F5EDD8' },
 ];
 
-export default function MiSelva({ onTab }) {
+export default function MiSelva({ onTab, onDisena }) {
   const { customer } = useCustomer();
   const [section, setSection] = useState(null);
 
@@ -509,6 +527,13 @@ export default function MiSelva({ onTab }) {
             <p style={{ fontSize: 12, color: '#888', marginTop: 3 }}>¿Qué hacemos hoy con tu selva?</p>
           </div>
         </div>
+
+        <button className="entrada-disena" onClick={onDisena}>
+          <span className="nuevo">Nuevo</span>
+          <b>Diseña tu terraza o jardín</b>
+          <span>Tres propuestas con plantas de verdad y su precio</span>
+          <i aria-hidden="true">🪴</i>
+        </button>
 
         {/* 2×2 grid */}
         <div style={{ padding: '0 14px 32px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabase';
+import { euros } from '../lib/precio';
 
 const SITE_URL = 'https://selvagarden.vercel.app';
 
@@ -31,7 +32,7 @@ function Hablador({ product }) {
   const care = product.plant_care?.[0] ?? null;
   const nombre = product.nombre || 'Planta';
   const cientifico = product.nombre_cientifico || product.subfamily?.nombre || '';
-  const precio = (product.precio_venta || 0).toFixed(2);
+  const precio = euros(product.precio_venta);
 
   const careItems = [
     { icon: '☀️', label: 'Luz',         val: care?.luz },
@@ -81,7 +82,7 @@ function Hablador({ product }) {
       </div>
 
       <div style={{ background: '#F5F0E8', borderTop: '1px solid #E8F0EA', padding: '4px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-        <div style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 22, fontWeight: 700, color: '#2D5A3D', lineHeight: 1 }}>${precio}</div>
+        <div style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 22, fontWeight: 700, color: '#2D5A3D', lineHeight: 1 }}>{precio}</div>
         <QR url={SITE_URL} size={44}/>
       </div>
     </div>
@@ -92,7 +93,7 @@ function Hablador({ product }) {
 
 function EtiquetaAnaquel({ product }) {
   const nombre = product.nombre || 'Producto';
-  const precio = (product.precio_venta || 0).toFixed(2);
+  const precio = euros(product.precio_venta);
   const descripcion = product.descripcion || '';
   const modo = product.modo_aplicacion || 'Ver instrucciones en el envase';
   const sku = product.sku || '';
@@ -112,7 +113,7 @@ function EtiquetaAnaquel({ product }) {
       </div>
       <div style={{ width: '18%', minWidth: 60, flexShrink: 0, background: '#2D5A3D', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4px 8px', gap: 3 }}>
         <img src="/brand/SelvaGarden_pictograma_claro_512.png" style={{ height: 16, width: 'auto', opacity: 0.85 }} alt=""/>
-        <div style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 20, fontWeight: 700, color: '#fff', lineHeight: 1 }}>${precio}</div>
+        <div style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 20, fontWeight: 700, color: '#fff', lineHeight: 1 }}>{precio}</div>
       </div>
     </div>
   );

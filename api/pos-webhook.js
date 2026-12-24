@@ -107,19 +107,19 @@ export default async function handler(req, res) {
 
     const supabase = db();
 
-    // Look up our customer by Square customer ID stored in shopify_customer_id
+    // Look up our customer by Square customer ID. shopify_customer_id is where it was stored
+    // before square_customer_id existed.
     let customer = null;
     if (payment.customer_id) {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('shopify_customer_id', payment.customer_id)
-        .maybeSingle();
+      for (const columna of ['square_customer_id', 'shopify_customer_id']) {
+        const { data, error } = await supabase
+          .from('customers')
+          .select('*')
+          .eq(columna, payment.customer_id)
+          .maybeSingle();
 
-      if (error) {
-        console.warn('[pos-webhook] Customer lookup error:', error.message);
-      } else {
-        customer = data;
+        if (error) console.warn(`[pos-webhook] Customer lookup by ${columna}:`, error.message);
+        else if (data) { customer = data; break; }
       }
     }
 
@@ -194,14 +194,14 @@ export default async function handler(req, res) {
     }
 
     // Update Square customer note with new loyalty level
-    if (process.env.SQUARE_ACCESS_TOKEN && customer.shopify_customer_id) {
+    if (process.env.SQUARE_ACCESS_TOKEN && payment.customer_id) {
       const note = [
         nuevoNivel.toUpperCase(),
         getDiscountText(nuevoNivel),
         customer.numero_socio,
       ].filter(Boolean).join(' · ');
 
-      fetch(`${SQUARE_BASE}/customers/${customer.shopify_customer_id}`, {
+      fetch(`${SQUARE_BASE}/customers/${payment.customer_id}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${process.env.SQUARE_ACCESS_TOKEN}`,

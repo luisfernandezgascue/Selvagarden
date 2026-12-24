@@ -5,6 +5,7 @@ import { Icon } from '../icons';
 import { useCustomer, nivelInfo, levelProgress } from '../context/CustomerContext';
 import { fetchLoyaltyTransactions } from '../lib/db';
 import { isAdmin } from '../lib/admin';
+import { euros } from '../lib/precio';
 
 function RealQR({ value, size = 200 }) {
   const [dataUrl, setDataUrl] = useState(null);
@@ -148,7 +149,7 @@ function WalletModal({ onClose }) {
 const BENEFITS = {
   sin_nivel:  [`10% en tu primer pedido online con código BIENV-[socio]`, 'Acumula puntos en cada compra'],
   alhambra:   ['5% descuento en toda la tienda', 'Acceso anticipado a nuevas plantas', '1 taller al año incluido'],
-  versailles: ['10% descuento en toda la tienda', 'Envío gratis en España', 'Invitación a cenas botánicas'],
+  versailles: ['10% descuento en toda la tienda', 'Invitación a cenas botánicas'],
   babilonia:  ['15% descuento en toda la tienda', 'Asesoría personalizada', 'Acceso VIP a eventos', 'Regalo de cumpleaños'],
 };
 
@@ -165,7 +166,7 @@ export default function MiTarjeta({ onTab }) {
   const info = nivelInfo(nivel);
   const prog = levelProgress(consumo);
   const joinDate = customer?.created_at
-    ? new Date(customer.created_at).toLocaleDateString('es-VE', { month: 'short', year: 'numeric' })
+    ? new Date(customer.created_at).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })
     : 'Recientemente';
 
   useEffect(() => {
@@ -226,11 +227,11 @@ export default function MiTarjeta({ onTab }) {
             <div>
               <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 4 }}>Puntos acumulados</p>
               <p style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 600 }}>{puntos}</p>
-              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>= ${(puntos / 10).toFixed(2)} en crédito</p>
+              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>= {euros(puntos / 10)} en crédito</p>
             </div>
             <div style={{ textAlign: 'right' }}>
               <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 4 }}>Consumo</p>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600 }}>${consumo.toFixed(0)}</p>
+              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600 }}>{euros(consumo)}</p>
             </div>
           </div>
           <div style={{ height: 5, background: 'rgba(255,255,255,0.15)', borderRadius: 99, marginTop: 14, overflow: 'hidden' }}>
@@ -239,7 +240,7 @@ export default function MiTarjeta({ onTab }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>{Math.round(prog.pct * 100)}% del camino</span>
             {prog.next
-              ? <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>Faltan ${prog.remaining.toFixed(0)} para {nivelInfo(prog.next).emoji} {nivelInfo(prog.next).label}</span>
+              ? <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>Faltan {euros(prog.remaining)} para {nivelInfo(prog.next).emoji} {nivelInfo(prog.next).label}</span>
               : <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>¡Nivel máximo!</span>
             }
           </div>
@@ -268,7 +269,7 @@ export default function MiTarjeta({ onTab }) {
             return (
               <Tx
                 key={tx.id || i}
-                date={new Date(tx.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' })}
+                date={new Date(tx.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
                 desc={desc}
                 pts={pts}
                 positive={tx.puntos_ganados > 0}

@@ -1,4 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Icon } from './icons';
+import { useCustomer } from './context/CustomerContext';
+import { euros } from './lib/precio';
+import { nombreProducto } from './lib/producto';
+import { compartirProducto } from './lib/compartir';
 
 
 export function TabBar({ active = 'home', onChange = () => {} }) {
@@ -26,6 +31,70 @@ export function TabBar({ active = 'home', onChange = () => {} }) {
 
 export function Phone({ children }) {
   return <div className="screen-root">{children}</div>;
+}
+
+export function CartButton({ style = iconBtn }) {
+  const { cartCount, setCartOpen } = useCustomer();
+  return (
+    <button onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`} style={{ ...style, position: 'relative' }}>
+      <Icon.Cart size={18}/>
+      {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+    </button>
+  );
+}
+
+export function HeartButton({ product, style = iconBtn, size = 18 }) {
+  const { favoritos, toggleFavorito } = useCustomer();
+  const guardado = favoritos.includes(product.id);
+  return (
+    <button
+      onClick={e => { e.stopPropagation(); toggleFavorito(product.id); }}
+      aria-pressed={guardado}
+      aria-label={guardado ? `Quitar ${nombreProducto(product)} de favoritos` : `Guardar ${nombreProducto(product)} en favoritos`}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', ...style, color: guardado ? '#B4553C' : '#2D5A3D' }}
+    >
+      <Icon.Heart size={size} fill={guardado ? 'currentColor' : 'none'}/>
+    </button>
+  );
+}
+
+export function ShareButton({ product, style = iconBtn }) {
+  const [aviso, setAviso] = useState('');
+  async function compartir(e) {
+    e.stopPropagation();
+    const r = await compartirProducto(product);
+    if (r !== 'copiado' && r !== 'error') return;
+    setAviso(r === 'copiado' ? 'Enlace copiado' : 'No se ha podido copiar');
+    setTimeout(() => setAviso(''), 2200);
+  }
+  return (
+    <button onClick={compartir} aria-label={`Compartir ${nombreProducto(product)}`} style={{ ...style, position: 'relative' }}>
+      <Icon.Share size={17}/>
+      <span role="status" className={aviso ? 'aviso-copiado' : ''}>{aviso}</span>
+    </button>
+  );
+}
+
+/** Barra fija que aparece en cuanto hay algo en el carrito. */
+export function CartBar({ suelta = false }) {
+  const { cartCount, cartTotal, setCartOpen, anadidoEn } = useCustomer();
+  const [reciente, setReciente] = useState(false);
+
+  useEffect(() => {
+    const queda = anadidoEn + 2500 - Date.now();
+    if (queda <= 0) return;
+    setReciente(true);
+    const t = setTimeout(() => setReciente(false), queda);
+    return () => clearTimeout(t);
+  }, [anadidoEn]);
+
+  if (!cartCount) return null;
+  return (
+    <button className={`cart-bar ${suelta ? 'suelta' : ''}`} onClick={() => setCartOpen(true)}>
+      <span aria-live="polite">{reciente && <b>Añadido · </b>}{cartCount} {cartCount === 1 ? 'producto' : 'productos'} · {euros(cartTotal)}</span>
+      <b>Ver carrito</b>
+    </button>
+  );
 }
 
 export function PhotoFrame({ label, height = 200, src, style = {}, children, radius = 14 }) {

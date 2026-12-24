@@ -1,15 +1,18 @@
 export const config = { maxDuration: 30 };
 
-const WA_NUMBER = '584120000000';
+import { enlaceWhatsApp } from '../src/lib/contacto.js';
+import { euros } from '../src/lib/precio.js';
+
 
 function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, notas }) {
   const nombre = cliente_nombre || 'Cliente';
+  const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Quiero confirmar mi presupuesto de ${euros(total)}.`);
   const rows = items.map(i => `
     <tr>
       <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;color:#2A2A2A;">${i.nombre || i.name || ''}</td>
       <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:center;color:#2A2A2A;">${i.cantidad || i.qty || 1}</td>
-      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:right;color:#2A2A2A;">$${Number(i.precio_unit ?? i.unit ?? 0).toFixed(2)}</td>
-      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;font-weight:600;text-align:right;color:#1A3C2E;">$${Number(i.subtotal ?? (i.qty * i.unit) ?? 0).toFixed(2)}</td>
+      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:right;color:#2A2A2A;">${euros(i.precio_unit ?? i.unit)}</td>
+      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;font-weight:600;text-align:right;color:#1A3C2E;">${euros(i.subtotal ?? i.qty * i.unit)}</td>
     </tr>`).join('');
 
   return `<!DOCTYPE html>
@@ -58,15 +61,15 @@ function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, 
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td style="padding:7px 0;font-size:13px;color:#4A4A4A;border-bottom:1px solid #F0F0F0;">Subtotal flores y materiales</td>
-                <td style="padding:7px 0;font-size:13px;color:#4A4A4A;text-align:right;border-bottom:1px solid #F0F0F0;">$${Number(subtotal).toFixed(2)}</td>
+                <td style="padding:7px 0;font-size:13px;color:#4A4A4A;text-align:right;border-bottom:1px solid #F0F0F0;">${euros(subtotal)}</td>
               </tr>
               <tr>
                 <td style="padding:7px 0;font-size:13px;color:#4A4A4A;border-bottom:1px solid #F0F0F0;">Servicio y elaboración</td>
-                <td style="padding:7px 0;font-size:13px;color:#4A4A4A;text-align:right;border-bottom:1px solid #F0F0F0;">$${Number(mano_de_obra).toFixed(2)}</td>
+                <td style="padding:7px 0;font-size:13px;color:#4A4A4A;text-align:right;border-bottom:1px solid #F0F0F0;">${euros(mano_de_obra)}</td>
               </tr>
               <tr>
                 <td style="padding:12px 0 4px;font-size:16px;font-weight:700;color:#1A3C2E;">Total</td>
-                <td style="padding:12px 0 4px;font-size:22px;font-weight:700;color:#1A3C2E;text-align:right;font-family:Georgia,serif;">$${Number(total)}</td>
+                <td style="padding:12px 0 4px;font-size:22px;font-weight:700;color:#1A3C2E;text-align:right;font-family:Georgia,serif;">${euros(total)}</td>
               </tr>
             </table>
           </td>
@@ -83,21 +86,22 @@ function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, 
           </td>
         </tr>` : ''}
 
+        ${whatsapp ? `
         <!-- CTA -->
         <tr>
           <td style="padding:24px 32px;">
             <p style="margin:0 0 14px;font-size:14px;color:#1A1A1A;font-weight:600;">Para confirmar tu arreglo:</p>
-            <a href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(`Hola Selva Garden, quiero confirmar mi presupuesto para ${nombre} por $${Number(total)}.`)}"
+            <a href="${whatsapp}"
                style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-size:14px;font-weight:600;">
               💬 Confirmar por WhatsApp
             </a>
           </td>
-        </tr>
+        </tr>` : '<tr><td style="height:24px"></td></tr>'}
 
         <!-- Footer -->
         <tr>
           <td style="background:#F4F6F1;padding:16px 32px;border-top:1px solid #E8EDE9;">
-            <p style="margin:0;font-size:11px;color:#999;text-align:center;">Válido por 48 horas · Selva Garden · Caracas, Venezuela</p>
+            <p style="margin:0;font-size:11px;color:#999;text-align:center;">Válido por 48 horas · Selva Garden</p>
           </td>
         </tr>
 

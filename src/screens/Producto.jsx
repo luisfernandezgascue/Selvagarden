@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Phone } from '../components';
+import { Phone, CartButton, CartBar, HeartButton, ShareButton } from '../components';
+import { euros } from '../lib/precio';
+import { MAX_UNIDADES } from '../lib/carrito';
 import { Icon } from '../icons';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchProductWithCare, fetchRelatedProducts } from '../lib/db';
 import { supabase } from '../lib/supabase';
+import { nombreProducto, detalleProducto } from '../lib/producto';
 
 const floatBtn = {
   width: 38, height: 38, borderRadius: '50%',
@@ -13,17 +16,9 @@ const floatBtn = {
   boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
 };
 
-function SpecRow({ l, r, last }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: last ? 'none' : '1px solid var(--c-line-soft)', fontSize: 12 }}>
-      <span style={{ color: '#888' }}>{l}</span>
-      <span style={{ color: '#1A1A1A', fontWeight: 600 }}>{r}</span>
-    </div>
-  );
-}
-
 export default function Producto({ product: productProp, onBack, onProduct }) {
-  const { addToCart, customer } = useCustomer();
+  const { addToCart, customer, cart, cartCount } = useCustomer();
+  const [unidades, setUnidades] = useState(1);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [product, setProduct] = useState(productProp || null);
   const [careData, setCareData] = useState(null);
@@ -32,10 +27,10 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
 
   useEffect(() => {
     if (!productProp?.id) return;
+    setProduct(productProp);
+    setUnidades(1);
 
     async function load() {
-      console.log('Product ID:', productProp?.id);
-
       const data = await fetchProductWithCare(productProp.id);
       if (data) setProduct(data);
 
@@ -45,8 +40,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
           .select('*')
           .eq('product_id', productProp.id)
           .maybeSingle();
-        console.log('Care data:', care);
-        console.log('Care error:', careError);
+        if (careError) console.error('[Producto] cuidados:', careError.message);
         setCareData(care);
       }
 
@@ -76,12 +70,14 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
     ? [product.imagen_url]
     : ['https://images.pexels.com/photos/3097770/pexels-photo-3097770.jpeg?auto=compress&w=800'];
 
+  const enCarrito = cart.find(i => i.product.id === product.id)?.quantity || 0;
   const finalPrice = (product.precio_venta || 0) * (1 - discount / 100);
   const subfamily = product.subfamily?.nombre || '';
-  const fullName = [product.nombre, product.color, product.talla].filter(Boolean).join(' ');
+  const detalle = detalleProducto(product);
 
   function handleAddToCart() {
-    addToCart(product);
+    addToCart(product, unidades);
+    setUnidades(1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
   }
@@ -93,9 +89,10 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
         <button onClick={onBack} style={{ ...floatBtn, pointerEvents: 'auto' }}>
           <Icon.ArrowLeft size={18}/>
         </button>
-        <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>
-          <button style={floatBtn}><Icon.Heart size={16}/></button>
-          <button style={floatBtn}><Icon.Share size={16}/></button>
+        <div style={{ pointerEvents: 'auto', display: 'flex', gap: 8 }}>
+          <ShareButton product={product} style={floatBtn}/>
+          <HeartButton product={product} style={floatBtn}/>
+          <CartButton style={floatBtn}/>
         </div>
       </div>
 
@@ -118,23 +115,14 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               {subfamily && <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 12, color: '#888', marginBottom: 4 }}>{subfamily}</p>}
-              <h1 className="h-serif" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.1 }}>{fullName}</h1>
+              <h1 className="h-serif" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.1 }}>{nombreProducto(product)}</h1>
+              {detalle && <p style={{ fontSize: 13, color: '#6B5A3A', marginTop: 6 }}>{detalle}</p>}
             </div>
             <div style={{ textAlign: 'right', marginLeft: 10 }}>
-              {discount > 0 && <p style={{ fontSize: 11, color: '#C0C0C0', textDecoration: 'line-through' }}>${product.precio_venta}</p>}
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 26, fontWeight: 600, color: '#2D5A3D', lineHeight: 1 }}>${finalPrice.toFixed(2)}</p>
+              {discount > 0 && <p style={{ fontSize: 11, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(product.precio_venta)}</p>}
+              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 26, fontWeight: 600, color: '#2D5A3D', lineHeight: 1 }}>{euros(finalPrice)}</p>
               {discount > 0 && <p style={{ fontSize: 10, color: '#B8956A', fontWeight: 600, marginTop: 3 }}>−{discount}% {nivelInfo(customer?.nivel_lealtad).label}</p>}
             </div>
-          </div>
-
-          {/* Mi Selva nudge */}
-          <div style={{ margin: '0 0 14px', background: '#E8F0EA', border: '1px solid rgba(45,106,79,0.2)', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#2D5A3D', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><img src="/brand/SelvaGarden_pictograma_oscuro_512.png" alt="Selva" style={{ width: 20, height: 20, objectFit: 'contain' }}/></div>
-            <div style={{ flex: 1 }}>
-              <p style={{ fontSize: 11, fontWeight: 600, color: '#2D5A3D' }}>¿Ya la tienes en casa?</p>
-              <p style={{ fontSize: 10, color: '#3D7A55', marginTop: 2 }}>Añádela a Mi Selva para recordatorios</p>
-            </div>
-            <button style={{ background: 'transparent', border: '1.5px solid #2D5A3D', color: '#2D5A3D', borderRadius: 18, padding: '5px 12px', fontSize: 11, fontWeight: 600 }}>Añadir</button>
           </div>
 
           {/* Description */}
@@ -178,11 +166,6 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
             </div>
           )}
 
-          {/* Delivery */}
-          <div style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--c-line)', padding: '4px 14px', marginBottom: 16 }}>
-            <SpecRow l="Entrega" r="2–3 días en España" last/>
-          </div>
-
           {/* Related products */}
           {related.length > 0 && (
             <div style={{ marginBottom: 16 }}>
@@ -208,8 +191,8 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
                         />
                       </div>
                       <div style={{ padding: '8px 10px 10px' }}>
-                        <p style={{ fontSize: 11, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nombre}</p>
-                        <p style={{ fontFamily: 'var(--font-serif)', fontSize: 13, fontWeight: 600, color: '#2D5A3D' }}>${relPrice.toFixed(2)}</p>
+                        <p style={{ fontSize: 11, fontWeight: 600, color: '#1A1A1A', lineHeight: 1.3, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreProducto(p)}</p>
+                        <p style={{ fontFamily: 'var(--font-serif)', fontSize: 13, fontWeight: 600, color: '#2D5A3D' }}>{euros(relPrice)}</p>
                       </div>
                     </button>
                   );
@@ -219,18 +202,27 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
             </div>
           )}
 
-          <div style={{ height: 80 }}/>
+          <div style={{ height: cartCount ? 170 : 90 }}/>
         </div>
       </div>
 
       {/* Sticky CTA */}
       <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '14px 18px max(22px, env(safe-area-inset-bottom))', background: 'linear-gradient(180deg, transparent 0%, rgba(245,240,232,0.95) 30%, #F5F0E8 100%)' }}>
-        <button
-          onClick={handleAddToCart}
-          style={{ background: added ? '#3D7A55' : '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '15px', fontSize: 14, fontWeight: 600, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 8px 22px rgba(45,90,61,0.25)', transition: 'background .2s' }}
-        >
-          <Icon.Cart size={16}/> {added ? '¡Añadido al carrito!' : `Añadir al carrito · $${finalPrice.toFixed(2)}`}
-        </button>
+        <CartBar suelta/>
+        {enCarrito > 0 && <p style={{ fontSize: 12, color: '#4A4A4A', margin: '0 4px 8px' }}>Ya tienes {enCarrito} en el carrito</p>}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div className="unidades" role="group" aria-label="Cantidad">
+            <button aria-label="Quitar una unidad" disabled={unidades <= 1} onClick={() => setUnidades(u => u - 1)}>−</button>
+            <span aria-live="polite">{unidades}</span>
+            <button aria-label="Añadir una unidad" disabled={unidades >= MAX_UNIDADES} onClick={() => setUnidades(u => u + 1)}>+</button>
+          </div>
+          <button
+            onClick={handleAddToCart}
+            style={{ flex: 1, background: added ? '#3D7A55' : '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '14px 10px', fontSize: 14, fontWeight: 600, boxShadow: '0 8px 22px rgba(45,90,61,0.25)', transition: 'background .2s' }}
+          >
+            {added ? 'Añadido' : `Añadir · ${euros(finalPrice * unidades)}`}
+          </button>
+        </div>
       </div>
     </Phone>
   );

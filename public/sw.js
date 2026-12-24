@@ -18,6 +18,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Las páginas de producto compartido se piden siempre al servidor (precio al día)
+  if (new URL(e.request.url).pathname.startsWith('/p/')) return;
   // Don't intercept Supabase API or auth calls
   if (e.request.url.includes('supabase.co') || e.request.url.includes('googleapis.com')) return;
 

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Icon } from '../icons';
 import { supabase } from '../lib/supabase';
+import { euros } from '../lib/precio';
+import { enlaceWhatsApp } from '../lib/contacto';
 
 const inp = {
   background: 'transparent', border: 'none', outline: 'none',
@@ -50,7 +52,6 @@ function FieldRow({ label, required, children }) {
   );
 }
 
-const WA_NUMBER = '584120000000';
 
 export default function Calculadora({ onBack }) {
   const [flowers, setFlowers] = useState([
@@ -86,8 +87,8 @@ export default function Calculadora({ onBack }) {
   const addFlower = () => setFlowers(f => [...f, { name: 'Nueva flor', qty: 1, unit: 1.00 }]);
   const removeFlower = (i) => setFlowers(f => f.filter((_, idx) => idx !== i));
 
-  const waMsg = `🌿 *Cotización Selva Garden*\n\n${flowers.map(f => `${f.qty}× ${f.name} — $${(f.qty * f.unit).toFixed(2)}`).join('\n')}\n\nMateriales: $${materials.toFixed(2)}\nServicio (${servicePct}%): $${service.toFixed(2)}\nSubtotal: $${beforeMargin.toFixed(2)}\n\n*Total: $${rounded}*\n\nEntrega España 24h.`;
-  const waUrl = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(waMsg)}`;
+  const waMsg = `🌿 *Cotización Selva Garden*\n\n${flowers.map(f => `${f.qty}× ${f.name} — ${euros(f.qty * f.unit)}`).join('\n')}\n\nMateriales: ${euros(materials)}\nServicio (${servicePct}%): ${euros(service)}\nSubtotal: ${euros(beforeMargin)}\n\n*Total: ${euros(rounded)}*\n\n`;
+  const waUrl = enlaceWhatsApp(waMsg);
 
   async function handleEnviar() {
     if (!clienteEmail.trim()) {
@@ -205,11 +206,11 @@ export default function Calculadora({ onBack }) {
                 <input value={f.name} onChange={e => updateFlower(i, 'name', e.target.value)} style={inp}/>
                 <input type="number" value={f.qty} onChange={e => updateFlower(i, 'qty', +e.target.value || 0)} style={{ ...inp, textAlign: 'center' }}/>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-                  <span style={{ fontSize: 11, color: '#888' }}>$</span>
+                  <span style={{ fontSize: 11, color: '#888' }}>€</span>
                   <input type="number" step="0.10" value={f.unit} onChange={e => updateFlower(i, 'unit', +e.target.value || 0)} style={{ ...inp, textAlign: 'right', width: 60 }}/>
                 </div>
                 <span style={{ textAlign: 'right', fontFamily: 'var(--font-serif)', fontSize: 14, fontWeight: 600, color: '#2D5A3D' }}>
-                  ${(f.qty * f.unit).toFixed(2)}
+                  {euros(f.qty * f.unit)}
                 </span>
                 <button onClick={() => removeFlower(i)} style={{ background: 'none', border: 'none', color: '#C0C0C0', fontSize: 18, lineHeight: 1, cursor: 'pointer' }}>×</button>
               </div>
@@ -243,7 +244,7 @@ export default function Calculadora({ onBack }) {
                   type="tel"
                   value={clienteTelefono}
                   onChange={e => setClienteTelefono(e.target.value)}
-                  placeholder="+58 412 0000000"
+                  placeholder="+34 600 000 000"
                   style={fieldStyle}
                 />
               </FieldRow>
@@ -264,23 +265,23 @@ export default function Calculadora({ onBack }) {
         <div style={{ background: '#FAF9F4', padding: '22px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, marginBottom: 14 }}>Precio</h3>
 
-          <PriceRow l="Flores" r={`$${flowerCost.toFixed(2)}`}/>
+          <PriceRow l="Flores" r={euros(flowerCost)}/>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--c-line-soft)' }}>
             <span style={{ fontSize: 12, color: '#4A4A4A' }}>Materiales</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <span style={{ fontSize: 11, color: '#888' }}>$</span>
+              <span style={{ fontSize: 11, color: '#888' }}>€</span>
               <input type="number" step="0.10" value={materials} onChange={e => setMaterials(+e.target.value || 0)} style={{ ...inp, textAlign: 'right', width: 64 }}/>
             </div>
           </div>
-          <PriceRow l="Subtotal" r={`$${subtotal.toFixed(2)}`} bold/>
+          <PriceRow l="Subtotal" r={euros(subtotal)} bold/>
 
           <div style={{ margin: '14px 0 4px' }}>
             <SliderRow label="Servicio" pct={servicePct} setPct={setServicePct} max={80}/>
             <SliderRow label="Margen"   pct={marginPct}  setPct={setMarginPct}  max={60}/>
           </div>
 
-          <PriceRow l={`+ Servicio (${servicePct}%)`} r={`$${service.toFixed(2)}`}/>
-          <PriceRow l={`+ Margen (${marginPct}%)`} r={`$${margin.toFixed(2)}`}/>
+          <PriceRow l={`+ Servicio (${servicePct}%)`} r={euros(service)}/>
+          <PriceRow l={`+ Margen (${marginPct}%)`} r={euros(margin)}/>
 
           <div style={{ flex: 1 }}/>
 
@@ -290,9 +291,9 @@ export default function Calculadora({ onBack }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', position: 'relative' }}>
               <div>
                 <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600 }}>Total redondeado</p>
-                <p style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>De ${total.toFixed(2)} → $5 más cercano</p>
+                <p style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>De {euros(total)} al múltiplo de 5 € más cercano</p>
               </div>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 42, fontWeight: 600, lineHeight: 1 }}>${rounded}</p>
+              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 42, fontWeight: 600, lineHeight: 1 }}>{euros(rounded)}</p>
             </div>
           </div>
 
@@ -306,7 +307,7 @@ export default function Calculadora({ onBack }) {
               Copiar para WhatsApp
             </button>
 
-            <a
+            {waUrl && <a
               href={waUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -314,7 +315,7 @@ export default function Calculadora({ onBack }) {
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.5 1.3 5L2 22l5.2-1.3c1.5.8 3.1 1.2 4.8 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2zm5.4 14c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .2-3.2-.7-2.7-1.1-4.4-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7 0-1.3.7-1.9.9-2.2.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5.2.5.7 1.8.8 1.9 0 .1.1.3 0 .5l-.3.4c-.1.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.3 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.6-.2.2.1 1.5.7 1.7.8.2.1.4.2.5.3.1.1.1.6-.1 1.2z"/></svg>
               📱 Abrir WhatsApp
-            </a>
+            </a>}
 
             <button
               onClick={handleEnviar}

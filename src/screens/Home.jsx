@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Phone, TabBar, SectionHeader, iconBtn } from '../components';
+import { Phone, TabBar, SectionHeader, iconBtn, CartButton, CartBar } from '../components';
+import { euros } from '../lib/precio';
 import { Icon } from '../icons';
 import { useCustomer, nivelInfo, levelProgress } from '../context/CustomerContext';
 import { fetchEvents, fetchFeaturedProduct } from '../lib/db';
@@ -29,11 +30,11 @@ function NotifPanel({ events, customer, onClose }) {
     reminders.slice(0, 3).forEach(r => items.push({ icon: '💧', text: r.text, sub: r.time, color: '#E8F0EA' }));
   }
   if (nextEvent) {
-    const fecha = new Date(nextEvent.fecha).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' });
+    const fecha = new Date(nextEvent.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
     items.push({ icon: '🌿', text: nextEvent.titulo, sub: `Evento · ${fecha}`, color: '#F5EDD8' });
   }
   if (closeToLevel) {
-    items.push({ icon: nivelInfo(prog.next).emoji || '⭐', text: `Estás cerca de ${nivelInfo(prog.next).label}`, sub: `Solo faltan $${prog.remaining.toFixed(0)} más`, color: '#E8F0EA' });
+    items.push({ icon: nivelInfo(prog.next).emoji || '⭐', text: `Estás cerca de ${nivelInfo(prog.next).label}`, sub: `Solo faltan ${euros(prog.remaining)} más`, color: '#E8F0EA' });
   }
 
   return (
@@ -98,8 +99,8 @@ function ProductCardSmall({ name, img, price, old, tag, onClick }) {
       <div style={{ padding: '9px 11px 11px' }}>
         <p style={{ fontSize: 10, color: '#1A1A1A', fontWeight: 600, lineHeight: 1.35, marginBottom: 5, height: 26, overflow: 'hidden' }}>{name}</p>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
-          <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15, fontWeight: 600, color: '#2D5A3D' }}>${price}</span>
-          {old && <span style={{ fontSize: 9, color: '#C0C0C0', textDecoration: 'line-through' }}>${old}</span>}
+          <span style={{ fontFamily: 'var(--font-serif)', fontSize: 15, fontWeight: 600, color: '#2D5A3D' }}>{euros(price)}</span>
+          {old && <span style={{ fontSize: 9, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(old)}</span>}
         </div>
       </div>
     </div>
@@ -108,7 +109,7 @@ function ProductCardSmall({ name, img, price, old, tag, onClick }) {
 
 function EventModal({ event, onClose }) {
   if (!event) return null;
-  const fecha = event.fecha ? new Date(event.fecha).toLocaleDateString('es-VE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const fecha = event.fecha ? new Date(event.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#F5F0E8', borderRadius: '20px 20px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430 }}>
@@ -119,7 +120,7 @@ function EventModal({ event, onClose }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
           {fecha && <span style={{ fontSize: 12, color: '#B8956A', fontWeight: 600, background: 'rgba(184,149,106,0.1)', padding: '5px 12px', borderRadius: 20 }}>{fecha}</span>}
           {event.lugares_disponibles != null && <span style={{ fontSize: 12, color: '#2D5A3D', fontWeight: 600, background: '#E8F0EA', padding: '5px 12px', borderRadius: 20 }}>{event.lugares_disponibles} lugares</span>}
-          {event.precio != null && <span style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 700, background: '#fff', padding: '5px 12px', borderRadius: 20, border: '1px solid var(--c-line)' }}>${event.precio}</span>}
+          {event.precio != null && <span style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 700, background: '#fff', padding: '5px 12px', borderRadius: 20, border: '1px solid var(--c-line)' }}>{euros(event.precio)}</span>}
         </div>
         <button
           onClick={onClose}
@@ -176,12 +177,12 @@ export default function Home({ onTab, onProduct }) {
 
   const nextEvent = events[0] || null;
   const eventFecha = nextEvent?.fecha
-    ? new Date(nextEvent.fecha).toLocaleDateString('es-VE', { weekday: 'short', day: 'numeric', month: 'short' })
+    ? new Date(nextEvent.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
     : null;
 
   return (
     <Phone>
-      <div style={{ flexShrink: 0, padding: '4px 0px 12px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ flexShrink: 0, padding: '4px 14px 12px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <img src="/brand/SelvaGarden_horizontal_claro.svg?v=6" alt="Selva Garden" className="header-logo" style={{ height: '72px', width: 'auto', display: 'block', flexShrink: 0, marginLeft: '-20px' }}/>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={() => onTab?.('shop')} style={iconBtn}><Icon.Search/></button>
@@ -189,6 +190,7 @@ export default function Home({ onTab, onProduct }) {
             <Icon.Bell/>
             {!notifSeen && <span style={{ position: 'absolute', top: 6, right: 6, width: 7, height: 7, background: '#B8956A', borderRadius: '50%', border: '1.5px solid #F5F0E8' }}/>}
           </button>
+          <CartButton/>
         </div>
       </div>
 
@@ -225,9 +227,9 @@ export default function Home({ onTab, onProduct }) {
           </div>
           <div style={{ marginTop: 18, position: 'relative' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>${consumo.toFixed(0)} acumulados</span>
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{euros(consumo)} acumulados</span>
               {prog.next
-                ? <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>{nivelInfo(prog.next).emoji} Faltan ${prog.remaining.toFixed(0)} · {nivelInfo(prog.next).label}</span>
+                ? <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>{nivelInfo(prog.next).emoji} Faltan {euros(prog.remaining)} · {nivelInfo(prog.next).label}</span>
                 : <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>Nivel máximo</span>
               }
             </div>
@@ -272,7 +274,7 @@ export default function Home({ onTab, onProduct }) {
               {hero.subfamily?.nombre && <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginBottom: 14 }}>{hero.subfamily.nombre}</p>}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button style={{ background: '#F5EDD8', color: '#2D5A3D', border: 'none', borderRadius: 20, padding: '8px 14px', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Icon.Cart size={14}/> Ver · ${(hero.precio_venta || 0).toFixed(0)}
+                  <Icon.Cart size={14}/> Ver · {euros(hero.precio_venta)}
                 </button>
               </div>
             </div>
@@ -300,11 +302,11 @@ export default function Home({ onTab, onProduct }) {
                 <p style={{ fontSize: 12, color: '#1A1A1A', fontWeight: 500, lineHeight: 1.35, marginBottom: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{nombre}</p>
                 {precioDesc ? (
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>${precioDesc.toFixed(0)}</span>
-                    <span style={{ fontSize: 10, color: '#C0C0C0', textDecoration: 'line-through' }}>${precio.toFixed(0)}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>{euros(precioDesc)}</span>
+                    <span style={{ fontSize: 10, color: '#C0C0C0', textDecoration: 'line-through' }}>{euros(precio)}</span>
                   </div>
                 ) : (
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>${precio.toFixed(0)}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#2D5A3D' }}>{euros(precio)}</span>
                 )}
               </div>
             );
@@ -319,7 +321,7 @@ export default function Home({ onTab, onProduct }) {
         </div>
 
         {/* Event card */}
-        {nextEvent ? (
+        {nextEvent && (
           <div style={{ margin: '22px 14px 0' }}>
             <div onClick={() => setSelectedEvent(nextEvent)} style={{ display: 'flex', background: 'linear-gradient(135deg, #F5EDD8, #FBF6ED)', borderRadius: 15, overflow: 'hidden', border: '1px solid rgba(184,149,106,0.2)', cursor: 'pointer' }}>
               <div style={{ width: 4, background: 'linear-gradient(180deg, #B8956A, #D4AA6B)' }}/>
@@ -334,20 +336,9 @@ export default function Home({ onTab, onProduct }) {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  {nextEvent.precio != null && <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: '#2D5A3D', marginBottom: 8 }}>${nextEvent.precio}</p>}
+                  {nextEvent.precio != null && <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: '#2D5A3D', marginBottom: 8 }}>{euros(nextEvent.precio)}</p>}
                   <button style={{ background: '#2D5A3D', color: '#fff', border: 'none', borderRadius: 18, padding: '7px 14px', fontSize: 11, fontWeight: 600 }}>Reservar</button>
                 </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div style={{ margin: '22px 14px 0' }}>
-            <div style={{ display: 'flex', background: 'linear-gradient(135deg, #F5EDD8, #FBF6ED)', borderRadius: 15, overflow: 'hidden', border: '1px solid rgba(184,149,106,0.2)' }}>
-              <div style={{ width: 4, background: 'linear-gradient(180deg, #B8956A, #D4AA6B)' }}/>
-              <div style={{ flex: 1, padding: '14px 14px' }}>
-                <p className="eyebrow" style={{ color: '#B8956A', marginBottom: 4 }}>Próximo evento</p>
-                <h3 className="h-serif" style={{ fontSize: 18, fontWeight: 600, marginBottom: 5 }}>Taller de bonsái</h3>
-                <p style={{ fontSize: 11, color: '#6B5A3A', lineHeight: 1.45 }}>Iniciación con Hiroshi Tanaka. Materiales incluidos.</p>
               </div>
             </div>
           </div>
@@ -389,6 +380,7 @@ export default function Home({ onTab, onProduct }) {
         <div style={{ height: 24 }}/>
       </div>
 
+      <CartBar/>
       <TabBar active="home" onChange={onTab}/>
 
       {selectedEvent && <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)}/>}

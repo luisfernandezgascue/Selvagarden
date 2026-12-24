@@ -12,6 +12,12 @@ import Yo from './screens/Yo';
 import Producto from './screens/Producto';
 import Calculadora from './screens/Calculadora';
 import Cart from './screens/Cart';
+import Favoritos from './screens/Favoritos';
+import Disena from './screens/Disena';
+import { fetchProductsByIds } from './lib/db';
+import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
+
+guardarProductoPendiente();
 
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -49,7 +55,8 @@ function AppInner() {
   const [view, setView] = useState('onboard1');
   const [tab, setTab] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const { customer, setCustomer, cartOpen, setCartOpen } = useCustomer();
+  const [volverAFavoritos, setVolverAFavoritos] = useState(false);
+  const { customer, setCustomer, cartOpen, setCartOpen, favOpen, setFavOpen } = useCustomer();
 
   useEffect(() => {
     if (!supabase) { setAuthChecked(true); return; }
@@ -70,22 +77,28 @@ function AppInner() {
     try {
       const { customer: c, isNew } = await getOrCreateCustomer(user);
       setCustomer(c);
-      setView(isNew ? 'onboard3' : 'main');
+      // Al volver de otra app (por ejemplo, tras compartir) se avisa otra vez de la sesión: no mover de pantalla.
+      setView(v => (v.startsWith('onboard') ? (isNew ? 'onboard3' : 'main') : v));
     } catch (e) {
       console.error('Auth error:', e);
-      setView('main');
+      setView(v => (v.startsWith('onboard') ? 'main' : v));
     } finally {
       setAuthChecked(true);
     }
   }
 
+  // Producto abierto desde un enlace compartido, una vez dentro de la app.
+  useEffect(() => {
+    if (view !== 'main' || !customer?.id) return;
+    const id = sacarProductoPendiente();
+    if (id) fetchProductsByIds([id]).then(([p]) => { if (p) { setSelectedProduct(p); setView('product'); } });
+  }, [view, customer?.id]);
+
   if (!authChecked) return <LoadingScreen/>;
 
-  const goTab = (t) => { setView('main'); setTab(t); };
+  const goTab = (t) => { setVolverAFavoritos(false); setView('main'); setTab(t); };
   const goProduct = (product) => { setSelectedProduct(product); setView('product'); };
-  const goBack = () => setView('main');
-
-  if (cartOpen) return <Cart onClose={() => setCartOpen(false)}/>;
+  const goBack = () => { setView('main'); if (volverAFavoritos) { setVolverAFavoritos(false); setFavOpen(true); } };
 
   if (view === 'calc') return (
     <div className="calc-shell">
@@ -99,16 +112,27 @@ function AppInner() {
   else if (view === 'onboard2')      content = <OnboardSignup onBack={() => setView('onboard1')}/>;
   else if (view === 'onboard-login') content = <OnboardLogin onBack={() => setView('onboard1')}/>;
   else if (view === 'onboard3')      content = <OnboardCardReady customer={customer} onNext={() => setView('main')}/>;
+  else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
-    if (tab === 'selva') content = <MiSelva onTab={goTab}/>;
+    if (tab === 'selva') content = <MiSelva onTab={goTab} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
     if (tab === 'me')    content = <Yo onTab={goTab}/>;
   }
 
-  return <div className="app-shell">{content}</div>;
+  return (
+    <>
+      <div className="app-shell">{content}</div>
+      {favOpen && <div className="app-shell capa-carrito"><Favoritos
+        onClose={() => setFavOpen(false)}
+        onProduct={(p) => { setFavOpen(false); setVolverAFavoritos(true); goProduct(p); }}
+        onTienda={() => { setFavOpen(false); goTab('shop'); }}
+      /></div>}
+      {cartOpen && <div className="app-shell capa-carrito"><Cart onClose={() => setCartOpen(false)}/></div>}
+    </>
+  );
 }
 
 export default function App() {

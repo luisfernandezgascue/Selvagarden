@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { leerFavoritos, cambiarFavorito } from '../lib/favoritos';
+import { anadir, quitar, cambiarUnidades, contar, totalCarrito, guardarCarrito, cargarCarrito, ponerAlDia } from '../lib/carrito';
 
 const CustomerContext = createContext(null);
 
@@ -32,7 +34,12 @@ export function calcNivel(consumo) {
 export function CustomerProvider({ children }) {
   const [customer, setCustomer] = useState(null);
   const [cart, setCart] = useState([]);
+  const [cartDe, setCartDe] = useState(null);       // de qué cliente es el carrito cargado
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartAvisos, setCartAvisos] = useState([]);
+  const [anadidoEn, setAnadidoEn] = useState(0);    // para el «Añadido» de la barra
+  const [favoritos, setFavoritos] = useState([]);   // ids, el más reciente primero
+  const [favOpen, setFavOpen] = useState(false);
   const [storeMode, setStoreMode] = useState(() => localStorage.getItem('storeMode') === 'true');
 
   useEffect(() => {
@@ -47,28 +54,67 @@ export function CustomerProvider({ children }) {
     if (data) setCustomer(data);
   }, [customer?.id]);
 
+  // El carrito se guarda en el teléfono: sobrevive a cerrar la app. Cada cliente ve solo el suyo.
+  useEffect(() => {
+    setCart(customer?.id ? cargarCarrito(localStorage, customer.id) : []);
+    setCartDe(customer?.id || null);
+    setCartAvisos([]);
+  }, [customer?.id]);
+
+  useEffect(() => {
+    if (cartDe && cartDe === customer?.id) guardarCarrito(localStorage, cartDe, cart);
+  }, [cart, cartDe, customer?.id]);
+
+  // Al recuperarlo y al abrirlo se comprueban precio y disponibilidad.
+  useEffect(() => {
+    const ids = cart.map(i => i.product.id);
+    if (!supabase || !cartDe || !ids.length) return;
+    let vigente = true;
+    supabase.from('products').select('id, nombre, color, talla, precio_venta, imagen_url, activo').in('id', ids)
+      .then(({ data, error }) => {
+        if (!vigente || error || !data) return;
+        setCart(actual => ponerAlDia(actual.filter(i => ids.includes(i.product.id)), data).carrito
+          .concat(actual.filter(i => !ids.includes(i.product.id))));
+        const { avisos } = ponerAlDia(cart, data);
+        if (avisos.length) setCartAvisos(avisos);
+      });
+    return () => { vigente = false; };
+  }, [cartDe, cartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Los avisos se leen al abrir el carrito y se borran al cerrarlo.
+  useEffect(() => {
+    if (cartOpen) return () => setCartAvisos([]);
+  }, [cartOpen]);
+
   const addToCart = useCallback((product, qty = 1) => {
-    setCart(prev => {
-      const ex = prev.find(i => i.product.id === product.id);
-      if (ex) return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product, quantity: qty }];
-    });
+    setCart(prev => anadir(prev, product, qty));
+    setAnadidoEn(Date.now());
   }, []);
+  const removeFromCart = useCallback((productId) => setCart(prev => quitar(prev, productId)), []);
+  const updateCartQty = useCallback((productId, qty) => setCart(prev => cambiarUnidades(prev, productId, qty)), []);
 
-  const removeFromCart = useCallback((productId) => setCart(prev => prev.filter(i => i.product.id !== productId)), []);
+  useEffect(() => {
+    let vigente = true;
+    setFavoritos([]);
+    leerFavoritos(customer?.id).then(ids => { if (vigente) setFavoritos(ids); });
+    return () => { vigente = false; };
+  }, [customer?.id]);
 
-  const updateCartQty = useCallback((productId, qty) => {
-    if (qty <= 0) setCart(prev => prev.filter(i => i.product.id !== productId));
-    else setCart(prev => prev.map(i => i.product.id === productId ? { ...i, quantity: qty } : i));
-  }, []);
+  // Cambia al momento en pantalla; si no se ha podido guardar, vuelve a como estaba.
+  const toggleFavorito = useCallback(async (productId) => {
+    const poner = !favoritos.includes(productId);
+    const con = (p) => (lista) => (p ? [productId, ...lista.filter(id => id !== productId)] : lista.filter(id => id !== productId));
+    setFavoritos(con(poner));
+    if (!(await cambiarFavorito(customer?.id, productId, poner))) setFavoritos(con(!poner));
+  }, [favoritos, customer?.id]);
 
   const discount = nivelInfo(customer?.nivel_lealtad).descuento;
-  const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
-  const cartTotal = cart.reduce((s, i) => s + (i.product.precio_venta || 0) * (1 - discount / 100) * i.quantity, 0);
+  const cartCount = contar(cart);
+  const cartTotal = totalCarrito(cart, discount);
 
-  const checkout = useCallback(async (extraDiscountPct = 0) => {
+  const checkout = useCallback(async () => {
     if (!supabase || !customer || cart.length === 0) return null;
-    const disc = nivelInfo(customer.nivel_lealtad).descuento + extraDiscountPct;
+    const disc = nivelInfo(customer.nivel_lealtad).descuento;
 
     const items = cart.map(i => ({
       product_id: i.product.id,
@@ -78,7 +124,6 @@ export function CustomerProvider({ children }) {
       cantidad: i.quantity,
     }));
     const total = parseFloat(items.reduce((s, i) => s + i.precio_final * i.cantidad, 0).toFixed(2));
-    const puntos_ganados = Math.floor(total / 100) * 10;
 
     const { data: order, error } = await supabase
       .from('ordenes')
@@ -86,29 +131,7 @@ export function CustomerProvider({ children }) {
       .select().single();
     if (error) throw error;
 
-    const newConsumo = parseFloat(((customer.consumo_anual || 0) + total).toFixed(2));
-    const newPuntos = (customer.puntos || 0) + puntos_ganados;
-    const newNivel = calcNivel(newConsumo);
-    const descuento_activo = nivelInfo(newNivel).descuento;
-
-    await supabase.from('customers').update({
-      consumo_anual: newConsumo,
-      puntos: newPuntos,
-      nivel_lealtad: newNivel,
-      descuento_activo,
-    }).eq('id', customer.id);
-
-    if (puntos_ganados > 0) {
-      await supabase.from('loyalty_transactions').insert({
-        customer_id: customer.id,
-        orden_id: order.id,
-        puntos_ganados,
-        puntos_usados: 0,
-        balance_resultante: newPuntos,
-        origen: 'compra',
-      });
-    }
-
+    // Consumo, nivel y puntos los calcula el servidor cuando haya un pago; la app no puede escribirlos.
     await refreshCustomer();
     setCart([]);
     return order;
@@ -118,9 +141,10 @@ export function CustomerProvider({ children }) {
     <CustomerContext.Provider value={{
       customer, setCustomer,
       cart, cartCount, cartTotal,
-      cartOpen, setCartOpen,
+      cartOpen, setCartOpen, cartAvisos, anadidoEn,
       addToCart, removeFromCart, updateCartQty,
       checkout, refreshCustomer,
+      favoritos, toggleFavorito, favOpen, setFavOpen,
       discount, storeMode,
     }}>
       {children}
