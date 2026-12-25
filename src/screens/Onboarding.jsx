@@ -86,7 +86,7 @@ export function OnboardWelcome({ onNext, onLogin }) {
               <span style={{ fontStyle: 'italic', fontWeight: 400 }}>Selva</span> Garden
             </h1>
             <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5, maxWidth: 280 }}>
-              Cultiva lo que amas. Plantas, flores y materos curados con criterio editorial.
+              Cultiva lo que amas. Plantas, flores y macetas elegidas con criterio.
             </p>
           </div>
 
