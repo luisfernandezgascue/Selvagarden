@@ -21,7 +21,7 @@ export function TabBar({ active = 'home', onChange = () => {} }) {
         <div className="tab-center-circle">
           <img src="/brand/SelvaGarden_pictograma_oscuro_512.png" alt="Mi Selva" style={{ width: '32px', height: '32px', objectFit: 'contain' }}/>
         </div>
-        <span className="tab-lbl" style={{ marginTop: 4, fontWeight: active === 'selva' ? 600 : 500, color: active === 'selva' ? '#2D5A3D' : '#888' }}>Mi Selva</span>
+        <span className="tab-lbl" style={{ marginTop: 1, fontWeight: active === 'selva' ? 600 : 500, color: active === 'selva' ? '#2D5A3D' : '#666' }}>Mi Selva</span>
       </button>
       <Tab id="card" icon={<Icon.Card size={22}/>} label="Mi Tarjeta"/>
       <Tab id="me" icon={<Icon.User size={22}/>} label="Yo"/>

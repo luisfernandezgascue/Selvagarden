@@ -112,7 +112,7 @@ function SyncButton() {
   );
 }
 
-export default function Yo({ onTab, onJardines }) {
+export default function Yo({ onTab, onJardines, onFotosIA }) {
   const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -240,6 +240,17 @@ export default function Yo({ onTab, onJardines }) {
                 <div style={{ flex: 1 }}>
                   <p style={{ fontSize: 13, fontWeight: 600 }}>Diseños de jardín</p>
                   <p style={{ fontSize: 10, color: '#888', marginTop: 1 }}>Cuántos se hacen, qué cuestan y quién compra después</p>
+                </div>
+                <Icon.Chevron size={14}/>
+              </button>
+              <button
+                onClick={onFotosIA}
+                style={{ width: '100%', background: '#fff', border: '1px solid var(--c-line)', borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left' }}
+              >
+                <div style={{ width: 34, height: 34, borderRadius: 10, background: '#E8F0EA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>📸</div>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600 }}>Fotos con IA</p>
+                  <p style={{ fontSize: 10, color: '#888', marginTop: 1 }}>Cuántas se hacen, qué cuestan y botón para pararlas</p>
                 </div>
                 <Icon.Chevron size={14}/>
               </button>

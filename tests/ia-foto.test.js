@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { funcionConFoto, MENSAJES } from '../api/_lib/ia-foto.js';
+import { avisarFotos, escalonFotos } from '../api/_lib/gasto.js';
 import { crearHandler, buildHtml } from '../api/send-presupuesto.js';
 import { ADMIN_EMAILS } from '../src/lib/admin.js';
 
@@ -11,27 +13,21 @@ const USUARIOS = {
   equipoSinConfirmar: { id: 'u3', email: ADMIN_EMAILS[0], email_confirmed_at: null },
 };
 
-/** Supabase de mentira, con el mismo recuento que hace la base de datos. */
-function base(usos = {}) {
+/** Supabase de mentira. El reparto y los topes se prueban en la base de datos; aquí, que el servidor obedezca. */
+function base(saldo = {}) {
   const llamadas = [];
   return {
-    usos, llamadas,
+    llamadas, saldo: { motivo: 'ok', grupo: 'navarra', periodo: 'mes', maximo: 5, quedan: 4, lado: 2000, dia: '2026-12-26', ...saldo },
     auth: { getUser: async (t) => (USUARIOS[t] ? { data: { user: USUARIOS[t] } } : { data: { user: null }, error: { message: 'token' } }) },
-    rpc: async (f, a) => {
-      llamadas.push([f, a]);
-      if (f === 'devolver_uso_ia') { usos[a.quien] -= 1; return { error: null }; }
-      if (a.maximo !== null && (usos[a.quien] || 0) >= a.maximo) return { data: 'cliente' };
-      if (a.maximo_total !== null && Object.values(usos).reduce((x, y) => x + y, 0) >= a.maximo_total) return { data: 'tienda' };
-      usos[a.quien] = (usos[a.quien] || 0) + 1;
-      return { data: 'ok' };
-    },
+    async rpc(f, a) { llamadas.push([f, a]); return f === 'pedir_foto_ia' ? { data: a.equipo ? { ...this.saldo, motivo: 'ok', grupo: 'equipo' } : this.saldo } : { data: { gasto: 1, tope: 30 } }; },
+    cierre() { return llamadas.find(([f]) => f === 'cerrar_foto_ia')?.[1]; },
   };
 }
 const respuesta = () => { const r = { status(c) { r.codigo = c; return r; }, json(b) { r.cuerpo = b; return r; } }; return r; };
 const FOTO = Buffer.from('una foto').toString('base64');
-async function llamar(db, { token, foto = FOTO, tipo, ia = async () => 'Es un potos.' } = {}) {
+async function llamar(db, { token, foto = FOTO, tipo, ia = async () => ({ texto: 'Es un potos.', coste: 0.016 }), avisar = async () => {} } = {}) {
   const res = respuesta();
-  await funcionConFoto({ funcion: 'diagnostico', system: 's', pregunta: 'p', error: 'ERROR', db: () => db, ia })(
+  await funcionConFoto({ funcion: 'diagnostico', system: 's', pregunta: 'p', error: 'ERROR', db: () => db, ia, avisar })(
     { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: { imageBase64: foto, mimeType: tipo } }, res);
   return res;
 }
@@ -46,31 +42,52 @@ test('sin sesión no se llama a la IA ni se cuenta', async () => {
   assert.equal(ia, 0); assert.equal(db.llamadas.length, 0);
 });
 
-test('con sesión responde y cuenta una consulta', async () => {
-  const db = base(); const r = await llamar(db, { token: 'cliente' });
-  assert.equal(r.codigo, 200); assert.equal(r.cuerpo.result, 'Es un potos.'); assert.equal(db.usos.u1, 1);
+test('con sesión responde y apunta lo que ha costado de verdad', async () => {
+  const db = base(); let avisado; const r = await llamar(db, { token: 'cliente', avisar: async (_, g) => { avisado = g; } });
+  assert.equal(r.codigo, 200); assert.equal(r.cuerpo.result, 'Es un potos.');
+  assert.deepEqual(db.llamadas[0], ['pedir_foto_ia', { quien: 'u1', que: 'diagnostico', equipo: false }]);
+  assert.deepEqual(db.cierre(), { quien: 'u1', que: 'diagnostico', cuando: '2026-12-26', costado: 0.016, valida: true }); assert.deepEqual(avisado, { gasto: 1, tope: 30 });
 });
 
-test('al llegar al límite del día se avisa y no se gasta IA', async () => {
-  let ia = 0; const db = base({ u1: 10 });
-  const r = await llamar(db, { token: 'cliente', ia: async () => { ia++; return 'x'; } });
-  assert.equal(r.codigo, 429); assert.equal(r.cuerpo.error, MENSAJES.cliente); assert.equal(ia, 0);
-  assert.equal((await llamar(base({ otros: 200 }), { token: 'cliente' })).cuerpo.error, MENSAJES.tienda);
+test('si no quedan fotos, no se gasta IA y se explica por qué', async () => {
+  let ia = 0;
+  for (const motivo of ['dia', 'mes', 'reservada', 'tienda', 'parada']) {
+    const db = base({ motivo, quedan: 0 }); const r = await llamar(db, { token: 'cliente', ia: async () => { ia++; } });
+    assert.equal(r.codigo, 429); assert.equal(r.cuerpo.motivo, motivo); assert.ok(r.cuerpo.error.length > 20); assert.equal(db.llamadas.length, 1);
+  }
+  assert.equal(ia, 0);
 });
 
-test('el equipo no tiene límite; con el correo sin confirmar, sí', async () => {
-  assert.equal((await llamar(base({ u2: 50 }), { token: 'equipo' })).codigo, 200);
-  assert.equal((await llamar(base({ u3: 50 }), { token: 'equipoSinConfirmar' })).codigo, 429);
+test('el equipo entra como equipo; con el correo sin confirmar, no', async () => {
+  const a = base({ motivo: 'mes' }); assert.equal((await llamar(a, { token: 'equipo' })).codigo, 200); assert.equal(a.llamadas[0][1].equipo, true);
+  const b = base({ motivo: 'mes' }); assert.equal((await llamar(b, { token: 'equipoSinConfirmar' })).codigo, 429); assert.equal(b.llamadas[0][1].equipo, false);
 });
 
-test('si la IA falla, la consulta no gasta y el cliente ve un mensaje claro', async () => {
-  const db = base(); const r = await callar(() => llamar(db, { token: 'cliente', ia: async () => { throw new Error('Claude 529: overloaded, clave x'); } }));
-  assert.equal(r.codigo, 502); assert.deepEqual(r.cuerpo, { error: 'ERROR' }); assert.equal(db.usos.u1, 0);
+test('si la IA falla, la foto no se descuenta y el cliente ve un mensaje claro', async () => {
+  for (const [coste, espera] of [[0, 0], [0.029, 0.029], [undefined, null]]) { // rechazada, gastada sin respuesta, cortada a medias
+    const db = base(); const r = await callar(() => llamar(db, { token: 'cliente', ia: async () => { throw Object.assign(new Error('Claude 529: overloaded, clave x'), { coste }); } }));
+    assert.equal(r.codigo, 502); assert.deepEqual(r.cuerpo, { error: 'ERROR' }); assert.equal(db.cierre().valida, false); assert.equal(db.cierre().costado, espera);
+  }
+});
+
+test('cerca del tope, la foto se manda más pequeña', async () => {
+  const grande = (await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#4F8059' } }).jpeg().toBuffer()).toString('base64'); let visto;
+  await llamar(base({ lado: 1200 }), { token: 'cliente', foto: grande, ia: async ({ foto }) => { visto = await sharp(Buffer.from(foto, 'base64')).metadata(); return { texto: 'x', coste: 0.01 }; } });
+  assert.deepEqual([visto.width, visto.height], [1200, 900]);
+  const db = base({ lado: 1200 }); assert.equal((await callar(() => llamar(db, { token: 'cliente' }))).codigo, 502); assert.equal(db.cierre().costado, 0); // no era una foto
 });
 
 test('si no se puede contar, no se deja pasar', async () => {
   const db = { ...base(), rpc: async () => ({ error: { message: 'no existe la función' } }) };
   assert.equal((await callar(() => llamar(db, { token: 'cliente' }))).codigo, 502);
+});
+
+test('un email por escalón de gasto, una vez al mes', async () => {
+  let avisos = []; const emails = []; const hoy = new Date('2027-05-10T10:00:00Z');
+  const db = { from: () => ({ select: () => ({ single: async () => ({ data: { avisos } }) }), update: (c) => ({ eq: () => ({ eq: (_, antes) => ({ select: async () => { assert.equal(antes, `{${avisos.map((x) => `"${x}"`).join(',')}}`); avisos = c.avisos; return { data: [{ id: true }] }; } }) }) }) }) };
+  const pasar = (gasto) => avisarFotos(db, { gasto, tope: 30 }, { mandar: async (e) => emails.push(e.asunto), hoy });
+  assert.deepEqual([await pasar(10), await pasar(15), await pasar(16), await pasar(24), await pasar(31), await pasar(45), await pasar(46)], [null, 50, null, 80, 100, 150, null]);
+  assert.equal(emails.length, 4); assert.match(emails[3], /paradas/); assert.equal(escalonFotos({ gasto: 5, tope: 0 }), undefined);
 });
 
 test('solo acepta fotos', async () => {

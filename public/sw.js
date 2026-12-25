@@ -1,4 +1,4 @@
-const CACHE = 'selva-v1';
+const CACHE = 'selva-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -19,7 +19,16 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   // Las páginas de producto compartido se piden siempre al servidor (precio al día)
-  if (new URL(e.request.url).pathname.startsWith('/p/')) return;
+  const ruta = new URL(e.request.url).pathname;
+  if (ruta.startsWith('/p/') || ruta.startsWith('/api/')) return;
+  // Al abrir la app se pide siempre la última versión; la guardada, solo si no hay conexión
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(res => {
+      if (res.ok && ruta === '/') { const copia = res.clone(); caches.open(CACHE).then(c => c.put('/', copia)); }
+      return res;
+    }).catch(() => caches.match('/')));
+    return;
+  }
   // Don't intercept Supabase API or auth calls
   if (e.request.url.includes('supabase.co') || e.request.url.includes('googleapis.com')) return;
 

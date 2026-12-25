@@ -4,7 +4,7 @@ export const config = { maxDuration: 60 };
 
 export default funcionConFoto({
   funcion: 'diagnostico',
-  error: 'Ahora mismo no podemos analizar tu planta. Inténtalo de nuevo en unos minutos.',
+  error: 'Ahora mismo no podemos analizar la foto y no te la hemos descontado. Mientras, puedes probar con las preguntas, sin foto.',
   pregunta: 'Analiza esta planta.',
   system: `Eres el experto botánico de Selva Garden, un garden center en España. Analiza la planta de la foto y di, en español: 1) qué planta es, 2) su estado de salud del 1 al 10, 3) los problemas que ves, 4) qué hacer hoy y cómo cuidarla.
 Tono cercano y experto. Máximo 200 palabras. Escribe en texto plano, sin Markdown: nada de asteriscos ni almohadillas.

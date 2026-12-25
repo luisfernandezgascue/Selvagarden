@@ -83,3 +83,35 @@ export async function avisarGasto(supabase) {
     return lista.map((x) => x.clave);
   } catch (e) { console.error('[gasto] aviso:', e.message); return []; }
 }
+
+// ─── Fotos con IA (Diagnosticar e Inspirar Ramo): tope al mes ───
+const QUE_PASA = {
+  50: 'No cambia nada para los clientes.',
+  80: 'Para ahorrar, las fotos se mandan más pequeñas y quien vive fuera de Navarra y no ha comprado tiene una al mes.',
+  100: 'Desde ahora, solo pueden hacer fotos los clientes que ya han comprado. Los demás tienen la guía de síntomas, que no gasta.',
+  150: 'Las fotos se han parado para todos hasta el día 1. La guía de síntomas sigue funcionando.',
+};
+export function textoAvisoFotos({ gasto, tope }, pct) {
+  return { asunto: pct >= 150 ? 'Fotos con IA: paradas hasta el día 1' : `Fotos con IA: vas por el ${pct} % del tope del mes`,
+    texto: `Gasto de este mes: ${n(gasto, 2)} $ de ${n(tope)} $.
+
+${QUE_PASA[pct]}
+
+Para subir el tope, bajarlo o pararlas: Yo, Administración, Fotos con IA.` };
+}
+export const escalonFotos = ({ gasto, tope }) => (tope > 0 ? [150, 100, 80, 50].find((p) => Number(gasto) >= (Number(tope) * p) / 100) : undefined);
+
+/** Un email al pasar cada escalón, una vez por mes y tope. Nunca rompe la petición del cliente. */
+export async function avisarFotos(supabase, g, { mandar = enviar, hoy = new Date() } = {}) {
+  try {
+    const pct = g && escalonFotos(g); if (!pct) return null;
+    const mes = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Europe/Madrid' }).format(hoy); const clave = `${mes}:${Number(g.tope)}:${pct}`;
+    const { data: a, error } = await supabase.from('ia_ajustes').select('avisos').single();
+    if (error) throw new Error(error.message);
+    if (a.avisos.includes(clave)) return null;
+    // Se apunta antes de enviar y solo si nadie lo ha cambiado entretanto: así dos fotos a la vez no mandan dos emails.
+    const { data: mio } = await supabase.from('ia_ajustes').update({ avisos: [...a.avisos.slice(-20), clave] }).eq('id', true).eq('avisos', `{${a.avisos.map((x) => `"${x}"`).join(',')}}`).select('id');
+    if (!mio?.length) return null;
+    await mandar(textoAvisoFotos(g, pct)); return pct;
+  } catch (e) { console.error('[gasto] aviso de fotos:', e.message); return null; }
+}

@@ -15,6 +15,7 @@ import Cart from './screens/Cart';
 import Favoritos from './screens/Favoritos';
 import Disena from './screens/Disena';
 import Jardines from './screens/Jardines';
+import FotosIA from './screens/FotosIA';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
 
@@ -55,6 +56,7 @@ function AppInner() {
   const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState('onboard1');
   const [tab, setTab] = useState('home');
+  const [destino, setDestino] = useState(null); // a qué parte de Mi Selva se entra directamente
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [volverAFavoritos, setVolverAFavoritos] = useState(false);
   const { customer, setCustomer, cartOpen, setCartOpen, favOpen, setFavOpen } = useCustomer();
@@ -97,7 +99,7 @@ function AppInner() {
 
   if (!authChecked) return <LoadingScreen/>;
 
-  const goTab = (t) => { setVolverAFavoritos(false); setView('main'); setTab(t); };
+  const goTab = (t, dentro = null) => { setVolverAFavoritos(false); setView('main'); setTab(t); setDestino(dentro); };
   const goProduct = (product) => { setSelectedProduct(product); setView('product'); };
   const goBack = () => { setView('main'); if (volverAFavoritos) { setVolverAFavoritos(false); setFavOpen(true); } };
 
@@ -115,13 +117,14 @@ function AppInner() {
   else if (view === 'onboard3')      content = <OnboardCardReady customer={customer} onNext={() => setView('main')}/>;
   else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
   else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
+  else if (view === 'fotos-ia')      content = <FotosIA onClose={() => goTab('me')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
-    if (tab === 'selva') content = <MiSelva onTab={goTab} onDisena={() => setView('disena')}/>;
+    if (tab === 'selva') content = <MiSelva onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
-    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')}/>;
+    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')}/>;
   }
 
   return (

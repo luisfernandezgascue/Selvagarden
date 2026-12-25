@@ -6,6 +6,8 @@ import { useCustomer, nivelInfo, levelProgress } from '../context/CustomerContex
 import { fetchEvents, fetchFeaturedProduct } from '../lib/db';
 import { isAdmin } from '../lib/admin';
 import { supabase } from '../lib/supabase';
+import { cargarSelva } from '../lib/plantas';
+import { hoyISO, tareasDeHoy } from '../lib/cuidados';
 
 // TODO: replace with Shopify featured collection API
 const FEATURED_SKUS = [
@@ -18,17 +20,20 @@ const FEATURED_SKUS = [
 
 const NOTIF_SEEN_KEY = 'selva_notif_seen';
 
-function NotifPanel({ events, customer, onClose }) {
+function NotifPanel({ events, customer, onClose, onTab }) {
   const consumo = customer?.consumo_anual || 0;
   const prog = levelProgress(consumo);
-  const reminders = JSON.parse(localStorage.getItem('selva_reminders') || '[]');
+  const [tareas, setTareas] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    if (customer?.id) cargarSelva(customer.id).then((d) => vivo && setTareas(tareasDeHoy({ ...d, cp: customer.codigo_postal, hoy: hoyISO() }).length)).catch(() => {});
+    return () => { vivo = false; };
+  }, [customer?.id, customer?.codigo_postal]);
   const nextEvent = events[0] || null;
   const closeToLevel = prog.next && prog.remaining <= 100;
 
   const items = [];
-  if (reminders.length > 0) {
-    reminders.slice(0, 3).forEach(r => items.push({ icon: '💧', text: r.text, sub: r.time, color: '#E8F0EA' }));
-  }
+  if (tareas > 0) items.push({ icon: '🌿', text: tareas === 1 ? 'Una de tus plantas te necesita' : 'Tus plantas te necesitan', sub: 'Toca para ver qué toca hoy', color: '#E8F0EA', onClick: () => onTab?.('selva') });
   if (nextEvent) {
     const fecha = new Date(nextEvent.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
     items.push({ icon: '🌿', text: nextEvent.titulo, sub: `Evento · ${fecha}`, color: '#F5EDD8' });
@@ -53,7 +58,7 @@ function NotifPanel({ events, customer, onClose }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {items.map((item, i) => (
-              <div key={i} style={{ background: item.color, borderRadius: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div key={i} role={item.onClick ? 'button' : undefined} tabIndex={item.onClick ? 0 : undefined} onClick={item.onClick} onKeyDown={item.onClick && ((e) => e.key === 'Enter' && item.onClick())} style={{ background: item.color, borderRadius: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, cursor: item.onClick ? 'pointer' : undefined }}>
                 <span style={{ fontSize: 20, flexShrink: 0 }}>{item.icon}</span>
                 <div>
                   <p style={{ fontSize: 13, fontWeight: 600, color: '#1A1A1A' }}>{item.text}</p>
@@ -248,7 +253,7 @@ export default function Home({ onTab, onProduct }) {
           boxShadow: '0 2px 14px rgba(0,0,0,0.06)',
         }}>
           <QA icon={<Icon.Leaf size={20}/>} label="Mi Selva" onClick={() => onTab?.('selva')}/>
-          <QA icon={<Icon.Camera size={20}/>} label="Diagnóstico" onClick={() => onTab?.('selva')}/>
+          <QA icon={<Icon.Camera size={20}/>} label="¿Qué le pasa?" onClick={() => onTab?.('selva', 'guia')}/>
           <QA icon={<Icon.QR size={20}/>} label="Mi QR" onClick={() => onTab?.('card')}/>
           <QA icon={<Icon.Shop size={20}/>} label="Tienda" onClick={() => onTab?.('shop')}/>
           {storeMode && isAdmin(customer) && (
@@ -384,7 +389,7 @@ export default function Home({ onTab, onProduct }) {
       <TabBar active="home" onChange={onTab}/>
 
       {selectedEvent && <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)}/>}
-      {notifOpen && <NotifPanel events={events} customer={customer} onClose={() => setNotifOpen(false)}/>}
+      {notifOpen && <NotifPanel events={events} customer={customer} onClose={() => setNotifOpen(false)} onTab={onTab}/>}
     </Phone>
   );
 }
