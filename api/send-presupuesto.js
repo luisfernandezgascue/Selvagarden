@@ -1,16 +1,20 @@
-export const config = { maxDuration: 30 };
-
+// Envía por email un presupuesto de ramo. Solo el equipo.
+import { createClient } from '@supabase/supabase-js';
+import { administrador } from './_lib/admin.js';
 import { enlaceWhatsApp } from '../src/lib/contacto.js';
 import { euros } from '../src/lib/precio.js';
 
+export const config = { maxDuration: 30 };
 
-function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, notas }) {
-  const nombre = cliente_nombre || 'Cliente';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, notas }) {
+  const nombre = esc(cliente_nombre) || 'Cliente';
   const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Quiero confirmar mi presupuesto de ${euros(total)}.`);
   const rows = items.map(i => `
     <tr>
-      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;color:#2A2A2A;">${i.nombre || i.name || ''}</td>
-      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:center;color:#2A2A2A;">${i.cantidad || i.qty || 1}</td>
+      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;color:#2A2A2A;">${esc(i.nombre || i.name)}</td>
+      <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:center;color:#2A2A2A;">${Number(i.cantidad || i.qty) || 1}</td>
       <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;text-align:right;color:#2A2A2A;">${euros(i.precio_unit ?? i.unit)}</td>
       <td style="padding:8px 12px;border-bottom:1px solid #E8EDE9;font-size:13px;font-weight:600;text-align:right;color:#1A3C2E;">${euros(i.subtotal ?? i.qty * i.unit)}</td>
     </tr>`).join('');
@@ -81,7 +85,7 @@ function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, 
           <td style="padding:16px 32px 0;">
             <div style="background:#F4F6F1;border-radius:10px;padding:14px 16px;">
               <p style="margin:0 0 4px;font-size:10px;letter-spacing:0.08em;color:#888;font-weight:600;text-transform:uppercase;">Notas</p>
-              <p style="margin:0;font-size:13px;color:#2A2A2A;line-height:1.5;">${notas}</p>
+              <p style="margin:0;font-size:13px;color:#2A2A2A;line-height:1.5;">${esc(notas)}</p>
             </div>
           </td>
         </tr>` : ''}
@@ -91,7 +95,7 @@ function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, 
         <tr>
           <td style="padding:24px 32px;">
             <p style="margin:0 0 14px;font-size:14px;color:#1A1A1A;font-weight:600;">Para confirmar tu arreglo:</p>
-            <a href="${whatsapp}"
+            <a href="${esc(whatsapp)}"
                style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-size:14px;font-weight:600;">
               💬 Confirmar por WhatsApp
             </a>
@@ -112,40 +116,35 @@ function buildHtml({ cliente_nombre, items = [], subtotal, mano_de_obra, total, 
 </html>`;
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
+const conectar = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 
-  const { cliente_email, cliente_nombre, items, subtotal, mano_de_obra, total, notas } = req.body;
+export const crearHandler = ({ db = conectar } = {}) => async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+  const { SUPABASE_URL, SUPABASE_SERVICE_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY || !RESEND_API_KEY) return res.status(500).json({ error: 'Falta configuración del servidor' });
+  if (!(await administrador(req, db()))) return res.status(401).json({ error: 'No autorizado' });
 
-  if (!cliente_email) return res.status(400).json({ error: 'cliente_email is required' });
-
-  if (!process.env.RESEND_API_KEY) {
-    console.warn('[send-presupuesto] RESEND_API_KEY not set — skipping email');
-    return res.status(200).json({ ok: true, skipped: true });
-  }
-
-  const from = process.env.RESEND_FROM_EMAIL || 'Selva Garden <onboarding@resend.dev>';
-  const html = buildHtml({ cliente_nombre, items, subtotal, mano_de_obra, total, notas });
+  const { cliente_email, items, ...resto } = req.body || {};
+  if (typeof cliente_email !== 'string' || !EMAIL.test(cliente_email.trim())) return res.status(400).json({ error: 'Revisa el email del cliente' });
+  if (!Array.isArray(items) || !items.length || items.length > 100) return res.status(400).json({ error: 'El presupuesto no tiene líneas' });
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from,
-      to: [cliente_email],
+      from: RESEND_FROM_EMAIL || 'Selva Garden <onboarding@resend.dev>',
+      to: [cliente_email.trim()],
       subject: 'Tu presupuesto de Selva Garden 🌿',
-      html,
+      html: buildHtml({ ...resto, items }),
     }),
   });
-
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    console.error('[send-presupuesto] Resend error:', JSON.stringify(data));
-    return res.status(502).json({ error: data.message || 'Email delivery failed' });
+    console.error('[send-presupuesto] Resend:', response.status, data.message);
+    return res.status(502).json({ error: 'El email no ha salido. Inténtalo de nuevo.' });
   }
-
   return res.status(200).json({ ok: true, resend_id: data.id });
-}
+};
+
+export default crearHandler();

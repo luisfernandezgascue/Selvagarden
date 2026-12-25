@@ -7,6 +7,7 @@ import { useCustomer } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { fetchProductWithCare } from '../lib/db';
 import { prepararFoto } from '../lib/foto';
+import { consultarIA } from '../lib/ia';
 
 const REMINDERS_KEY = 'selva_reminders';
 
@@ -233,15 +234,7 @@ function DiagnosticarTab() {
     setLoading(true);
     setError(null);
     try {
-      const base64 = preview.src.split(',')[1];
-      const res = await fetch('/api/diagnose', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Error en el diagnóstico');
-      setResult(data.result || data.diagnosis);
+      setResult(await consultarIA('/api/diagnose', preview.src));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -331,15 +324,7 @@ function InspiracionTab() {
     setLoading(true);
     setError(null);
     try {
-      const base64 = preview.src.split(',')[1];
-      const res = await fetch('/api/ramo-inspiration', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Error en el análisis');
-      setResult(data.result || data.analysis);
+      setResult(await consultarIA('/api/ramo-inspiration', preview.src));
     } catch (e) {
       setError(e.message);
     } finally {
