@@ -10,6 +10,9 @@
   --c-black: #1A1A1A;
   --c-gray: #4A4A4A;
   --c-gray-soft: #888;
+  --c-aviso: #D96F16;        /* naranja: esta planta te necesita. No usarlo para nada más */
+  --c-aviso-texto: #964500;
+  --c-aviso-fondo: #FDEEDD;
   --c-line: rgba(26,26,26,0.08);
   --c-line-soft: rgba(26,26,26,0.04);
 
@@ -440,7 +443,15 @@ a { text-decoration: none; }
 .mp-rejilla img { aspect-ratio: 1 / 1; height: auto; background: #EEF1EA; }
 .mp-rejilla b { font-size: 16px; font-weight: 600; line-height: 1.25; padding: 10px 12px 0; overflow-wrap: anywhere; }
 .mp-rejilla small { font-size: 14px; line-height: 1.35; color: var(--c-gray); padding: 3px 12px 0; }
-.mp-rejilla small.vigilar { color: #7A5310; font-weight: 500; } .mp-rejilla small.riesgo { color: #9A3423; font-weight: 600; }
+.mp-rejilla button { position: relative; }
+.mp-rejilla button.atencion { background: var(--c-aviso-fondo); box-shadow: 0 0 0 2.5px var(--c-aviso); } .mp-rejilla .atencion small { color: var(--c-aviso-texto); font-weight: 600; }
+.mp-rejilla em { position: absolute; top: 10px; left: 10px; z-index: 1; padding: 4px 11px; border-radius: 99px; background: #B85408; color: #fff; font-style: normal; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.mp .mp-titulo h2 small { display: block; font: 600 15px/1.3 var(--font-sans); color: var(--c-aviso-texto); letter-spacing: 0; margin-top: 2px; }
+.mp-tarea header small.hoy { color: var(--c-aviso-texto); font-weight: 600; }
+.mp-tarea { box-shadow: 0 0 0 2.5px var(--c-aviso), 0 2px 14px rgba(0,0,0,0.05); }
+.punto-aviso { position: absolute; top: 2px; right: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--c-aviso); border: 2px solid var(--c-bg); }
+.mp .dis-fila { font-size: 16px; } .mp .dis-fila small { font-size: 14px; }
+.mp-pregunta { font-size: 16px; font-weight: 600; line-height: 1.3; } .mp-pregunta small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--c-gray); margin-top: 3px; }
 .mp-flores { display: grid; gap: 10px; background: #fff; border-radius: 18px; padding: 14px; margin-top: 10px; }
 .mp-flores > div { display: flex; align-items: center; gap: 12px; font-size: 16px; } .mp-flores img { width: 48px; height: 48px; border-radius: 12px; } .mp-flores small { display: block; font-size: 14px; color: var(--c-gray); } .mp-flores p { font-size: 15px; line-height: 1.45; color: var(--c-gray); }
 .mp-ayudas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
@@ -451,6 +462,7 @@ a { text-decoration: none; }
 .mp-cp > div { display: flex; gap: 8px; margin-top: 10px; }
 .mp-cp input { flex: 1; min-width: 0; height: 50px; padding: 0 14px; border: 1.5px solid #B9C6BC; border-radius: 14px; background: #fff; font: 400 17px/1 var(--font-sans); color: var(--c-black); }
 .mp-cp > div button { min-height: 50px; padding: 0 18px; background: var(--c-green-dark); color: #fff; border: none; border-radius: 14px; font-size: 16px; font-weight: 600; }
+.mp-cp > div button.ancho { flex: 1; } .mp-cp > div button.tenue { flex: 1; background: var(--c-green-light); color: var(--c-green-dark); } .mp-cp > div button:disabled { opacity: .6; }
 .mp-fallo { font-size: 15px; color: #8E3324; margin-top: 8px; }
 .mp-sitios { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .mp-sitios button { min-height: 50px; padding: 8px 18px; background: #fff; border: 1.5px solid transparent; border-radius: 99px; font-size: 16px; font-weight: 500; }
@@ -469,7 +481,7 @@ a { text-decoration: none; }
 .mp-tarea.quieta { animation: none; margin: 10px 0 14px; } .mp .mp-tarea.quieta h2 { margin-top: 0; }
 .mp-nombre { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .mp-nombre h1 { overflow-wrap: anywhere; } .mp-nombre button { flex-shrink: 0; min-height: 44px; background: none; border: none; color: var(--c-green-dark); font-size: 15px; font-weight: 600; }
 .mp-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; margin-top: 14px; background: #fff; border: none; border-radius: 16px; text-align: left; font-size: 17px; font-weight: 600; } .mp-fila small, .mp-estado small { display: block; font-size: 14px; font-weight: 500; color: var(--c-gray); } .mp-fila em { font-style: normal; font-size: 15px; color: var(--c-green-dark); }
-.mp-estado { background: var(--c-green-light); border-radius: 16px; padding: 12px 16px; margin: 10px 0 14px; font-size: 17px; font-weight: 600; line-height: 1.3; } .mp-estado.vigilar { background: var(--c-gold-light); } .mp-estado.riesgo { background: #FBEAE6; color: #8E3324; } .mp-estado.riesgo small { color: #8E3324; } .mp-estado.vigilar small { color: #5E4A28; }
+.mp-estado { background: var(--c-green-light); border-radius: 16px; padding: 12px 16px; margin: 10px 0 14px; font-size: 17px; font-weight: 600; line-height: 1.3; } .mp-estado.vigilar, .mp-estado.riesgo { background: var(--c-aviso-fondo); color: var(--c-aviso-texto); } .mp-estado.vigilar small, .mp-estado.riesgo small { color: var(--c-aviso-texto); } .mp-estado.riesgo { box-shadow: inset 0 0 0 2.5px var(--c-aviso); }
 .mp-datos { background: #fff; border-radius: 18px; padding: 4px 16px; } .mp-datos div { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--c-line); font-size: 16px; line-height: 1.35; } .mp-datos div:last-child { border-bottom: none; } .mp-datos dt { width: 84px; flex-shrink: 0; color: var(--c-gray); font-size: 15px; } .mp-datos dd { flex: 1; }
 .mp-historia { list-style: none; background: #fff; border-radius: 18px; padding: 4px 16px; } .mp-historia li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--c-line); font-size: 16px; } .mp-historia li:last-child { border-bottom: none; } .mp-historia small { font-size: 15px; color: var(--c-gray); white-space: nowrap; }
 .mp-sintomas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; } .mp-sintomas button { display: flex; flex-direction: column; gap: 10px; min-height: 96px; padding: 14px; background: #fff; border: none; border-radius: 18px; text-align: left; font-size: 16px; font-weight: 600; line-height: 1.25; } .mp-sintomas i { font-style: normal; font-size: 28px; line-height: 1; }

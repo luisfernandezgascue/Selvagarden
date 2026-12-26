@@ -3,6 +3,7 @@ import { Phone, TabBar, SectionHeader, iconBtn } from '../components';
 import { Icon } from '../icons';
 import { euros } from '../lib/precio';
 import { signOut } from '../lib/auth';
+import { puedeAvisos } from '../lib/avisos';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { isAdmin as checkAdmin } from '../lib/admin';
@@ -112,7 +113,7 @@ function SyncButton() {
   );
 }
 
-export default function Yo({ onTab, onJardines, onFotosIA }) {
+export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
   const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -224,7 +225,7 @@ export default function Yo({ onTab, onJardines, onFotosIA }) {
           />
           <MenuRow icon={<Icon.Sparkle/>} text="Mis beneficios" sub={`${nivelLabel} activo`}/>
           <MenuRow icon={<Icon.Card/>} text="Wallet digital" sub="Tarjeta Selva Garden" onClick={() => onTab?.('card')}/>
-          <MenuRow icon={<Icon.Bell/>} text="Notificaciones"/>
+          <MenuRow icon={<Icon.Bell/>} text="Notificaciones" sub={puedeAvisos(customer) ? 'Avisos de tus plantas' : undefined} onClick={puedeAvisos(customer) ? onAvisos : undefined}/>
           <MenuRow icon={<Icon.Settings/>} text="Ajustes y privacidad"/>
         </div>
 

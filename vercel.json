@@ -1,6 +1,21 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "avisos-plantas": {
+      "schedule": "0 9 * * *",
+      "timezone": "Europe/Madrid",
+      "path": "/api/avisos",
+      "requestMethod": "GET"
+    }
+  },
   "rewrites": [
-    { "source": "/p/:id", "destination": "/api/compartir?id=:id" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/p/:id",
+      "destination": "/api/compartir?id=:id"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

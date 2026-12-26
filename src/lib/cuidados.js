@@ -108,12 +108,24 @@ export function tareasDeHoy({ plantas, zonas = [], especies = [], cp, hoy }) {
     if (planta.estado !== 'bien' && planta.aplazado?.mirada <= hoy) poner('mirada', 2);
     const tierra = proximaTierra(planta, ctx);
     if (tierra <= hoy) poner('tierra', 3 - Math.min(diasEntre(tierra, hoy), 30) / 100);
+    if (planta.estado === 'bien' && planta.ultimo_riego === hoy) continue; // la acaba de regar: hoy no se le pide nada más
     if (planta.estado === 'bien' && mirada <= hoy) poner('mirada', 4);
     if (tocaMaceta(planta, ctx)) poner('maceta', 5); else if (tocaAbono(planta, ctx)) poner('abono', 6);
   }
   // «¿Cómo la ves?» se pregunta de una en una, para no cansar.
   let miradas = 0;
   return tareas.sort((a, b) => a.orden - b.orden || a.planta.nombre.localeCompare(b.planta.nombre, 'es')).filter((t) => t.tipo !== 'mirada' || ++miradas <= 1);
+}
+
+/** Cuántas plantas distintas necesitan algo hoy. */
+export const cuantasNecesitan = (tareas) => new Set(tareas.map((t) => t.planta.id)).size;
+const PIDE = { frio: 'Protégela del frío', sitio: 'Dinos dónde vive', tierra: 'Mira la tierra hoy', mirada: 'Dinos cómo la ves', maceta: 'Mira si pide maceta', abono: 'Le toca abono' };
+/** Lo que pide una planta, en pocas palabras, o null si está tranquila. Es lo que se pinta de naranja. */
+export function loQuePide(planta, ctx, tareas) {
+  const t = tareas.find((x) => x.planta.id === planta.id); const e = estadoDe(planta, ctx);
+  if (e.nivel === 'riesgo') return { texto: e.motivo, hoy: Boolean(t) };
+  if (t) return { texto: PIDE[t.tipo], hoy: true };
+  return e.nivel === 'vigilar' ? { texto: e.motivo, hoy: false } : null;
 }
 
 /** Lo próximo de una planta, para su ficha y para «Todo al día». */

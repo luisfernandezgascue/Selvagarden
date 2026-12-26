@@ -5,6 +5,9 @@ import { nombreProducto } from '../lib/producto';
 import { buscarEspecies, cuando, cpValido, provinciaDe, sumar } from '../lib/cuidados';
 import { historia } from '../lib/plantas';
 import { NO_GUARDADO } from '../lib/useSelva';
+import { useCustomer } from '../context/CustomerContext';
+import { puedeAvisos } from '../lib/avisos';
+import { useAvisos } from './Avisos';
 
 const LUZ = { sol: 'Le da el sol', media: 'Mucha luz, sin sol directo', sombra: 'Poca luz' };
 const guardado = { leer: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, poner: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado */ } } };
@@ -45,10 +48,10 @@ export function Hoy({ s, ir }) {
     const { planta } = t; const n = planta.nombre; const mirar = (p) => s.proximo(p).texto.replace('Mirar la tierra', 'Volvemos a mirar');
     if (que === 'maceta_si') return ir('maceta', { plantaId: planta.id });
     if (['bien', 'regular', 'mal'].includes(que)) {
-      await hacer('mirada', planta, { respuesta: que }, () => `${n}: ${que === 'bien' ? 'va bien. Nos alegramos.' : `apuntado. Te preguntamos otra vez ${cuando(sumar(s.hoy, 7), s.hoy)}.`}`);
+      await hacer('mirada', planta, { respuesta: que }, () => `${n}: ${que === 'bien' ? 'va bien. Nos alegramos.' : `apuntado. Vuelve a mirarla ${cuando(sumar(s.hoy, 7), s.hoy)}.`}`);
       if (que !== 'bien') ir('guia', { plantaId: planta.id }); return;
     }
-    if (que === 'luego') return hacer('luego', planta, { motivo: t.tipo }, () => `${n}: te lo recordamos ${t.tipo === 'frio' ? 'en tres días' : 'en dos semanas'}.`);
+    if (que === 'luego') return hacer('luego', planta, { motivo: t.tipo }, () => `${n}: volverá a salir aquí ${t.tipo === 'frio' ? 'en tres días' : 'en dos semanas'}.`);
     return hacer(que, planta, {}, (p) => ({ riego: `${n}: regada. ${mirar(p)}.`, humeda: `${n}: mejor esperar. ${mirar(p)}.`, abono: `${n}: abonada.`, frio: `${n}: protegida.`, maceta_no: `${n}: no le hace falta. No compres nada.` })[que]);
   }
 
@@ -65,7 +68,7 @@ export function Hoy({ s, ir }) {
         <div className="mp-tarea" key={t.id}>
           <header>
             <button className="mp-mini" aria-label={`Ver ${t.planta.nombre}`} onClick={() => ir('ficha', { plantaId: t.planta.id })}><Foto s={s} planta={t.planta}/></button>
-            <p><small>{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}</p>
+            <p><small className="hoy">{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}</p>
           </header>
           <h2>{PREGUNTAS[t.tipo].titulo}</h2>
           {(t.texto || PREGUNTAS[t.tipo].ayuda) && <p className="ayuda">{t.texto || PREGUNTAS[t.tipo].ayuda}</p>}
@@ -86,8 +89,23 @@ export function Hoy({ s, ir }) {
       ) : (
         <div className="mp-aldia"><b>Todo al día</b>{primera && <p>{primera.texto}.</p>}</div>
       )}
-      <PideCP s={s}/>
+      <OfreceAvisos s={s} luego={<PideCP s={s}/>}/>
     </section>
+  );
+}
+
+/** Los avisos se ofrecen cuando ya hay algo que avisar, no al abrir la app. Mientras tanto no se pregunta nada más. */
+function OfreceAvisos({ s, luego }) {
+  const { customer } = useCustomer(); const a = useAvisos();
+  const [oculto, setOculto] = useState(() => (guardado.leer('selva_avisos_luego') || '') > s.hoy);
+  if (a.dicho) return <p className="mp-hecho" role="status" style={{ marginTop: 12 }}><span>Avisos encendidos. Sal un momento de la app y verás llegar uno de prueba.</span></p>;
+  if (!puedeAvisos(customer) || oculto || !s.zonas.length || !['apagados', 'instalar'].includes(a.estado)) return luego;
+  return (
+    <div className="mp-cp">
+      <p className="mp-pregunta">¿Te avisamos cuando te necesiten?<small>{a.estado === 'instalar' ? 'En iPhone hace falta tener Selva en la pantalla de inicio: pulsa compartir y elige «Añadir a pantalla de inicio».' : 'Una vez al día como mucho, por la mañana. Sin publicidad.'}</small></p>
+      {a.fallo && <p className="mp-fallo" role="alert">{a.fallo}</p>}
+      <div>{a.estado === 'apagados' && <button className="ancho" disabled={a.ocupado} onClick={a.encender}>{a.ocupado ? 'Un momento…' : 'Sí, avísame'}</button>}<button className="tenue" onClick={() => { guardado.poner('selva_avisos_luego', sumar(s.hoy, 30)); setOculto(true); }}>Ahora no</button></div>
+    </div>
   );
 }
 
@@ -113,20 +131,19 @@ export function PideCP({ s, texto = 'Con tu código postal sabemos cuándo puede
 }
 
 // ─── Tus plantas, por sitios ───
-const PUNTO = { bien: 'bien', vigilar: 'vigilar', riesgo: 'riesgo' };
 export function Lista({ s, ir }) {
   const grupos = [...s.zonas.map((z) => ({ z, plantas: s.plantas.filter((p) => p.zona_id === z.id) })), { z: null, plantas: s.plantas.filter((p) => !p.zona_id) }].filter((g) => g.plantas.length);
   return (
     <section aria-label="Tus plantas">
-      <div className="mp-titulo"><h2>Tus plantas</h2><button onClick={() => ir('anadir')}><Icon.Plus size={16}/> Añadir</button></div>
+      <div className="mp-titulo"><h2>Tus plantas{s.cuantas > 0 && <small>{s.cuantas === 1 ? '1 te necesita' : `${s.cuantas} te necesitan`}</small>}</h2><button onClick={() => ir('anadir')}><Icon.Plus size={16}/> Añadir</button></div>
       {grupos.map(({ z, plantas }) => (
         <div key={z?.id || 'sin'}>
           {z ? <button className="mp-zona" onClick={() => ir('zona', { zonaId: z.id })}>{z.nombre}<small>Cambiar</small></button> : <p className="mp-zona">Falta saber dónde viven</p>}
-          <div className="mp-rejilla">{plantas.map((p) => { const e = s.estado(p); return (
-            <button key={p.id} onClick={() => ir('ficha', { plantaId: p.id })}>
-              <Foto s={s} planta={p}/>
+          <div className="mp-rejilla">{plantas.map((p) => [p, s.pide(p)]).sort(([, a], [, b]) => Boolean(b) - Boolean(a)).map(([p, pide]) => { return (
+            <button key={p.id} className={pide ? 'atencion' : ''} onClick={() => ir('ficha', { plantaId: p.id })}>
+              {pide?.hoy && <em>Hoy</em>}<Foto s={s} planta={p}/>
               <b>{p.nombre}{p.unidades > 1 && ` (${p.unidades})`}</b>
-              <small className={PUNTO[e.nivel]}>{e.nivel === 'bien' ? s.proximo(p).texto : e.motivo}</small>
+              <small>{pide ? pide.texto : s.proximo(p).texto}</small>
             </button>); })}</div>
         </div>
       ))}

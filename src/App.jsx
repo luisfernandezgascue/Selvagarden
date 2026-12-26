@@ -16,10 +16,14 @@ import Favoritos from './screens/Favoritos';
 import Disena from './screens/Disena';
 import Jardines from './screens/Jardines';
 import FotosIA from './screens/FotosIA';
+import Avisos from './screens/Avisos';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
 
 guardarProductoPendiente();
+// Si se abre tocando un aviso, se entra directamente en Mi Selva.
+const DESDE_AVISO = new URLSearchParams(window.location.search).get('ir') === 'selva';
+if (DESDE_AVISO) window.history.replaceState(null, '', '/');
 
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -55,7 +59,8 @@ function LoadingScreen() {
 function AppInner() {
   const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState('onboard1');
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(DESDE_AVISO ? 'selva' : 'home');
+  const [toque, setToque] = useState(0); // cada aviso tocado vuelve a cargar Mi Selva
   const [destino, setDestino] = useState(null); // a qué parte de Mi Selva se entra directamente
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [volverAFavoritos, setVolverAFavoritos] = useState(false);
@@ -90,6 +95,13 @@ function AppInner() {
     }
   }
 
+  // Aviso tocado con la app ya abierta.
+  useEffect(() => {
+    const oir = (e) => { if (e.data?.ir !== 'selva') return; setView((v) => (v.startsWith('onboard') ? v : 'main')); setTab('selva'); setDestino(null); setCartOpen(false); setFavOpen(false); setToque((n) => n + 1); };
+    navigator.serviceWorker?.addEventListener('message', oir);
+    return () => navigator.serviceWorker?.removeEventListener('message', oir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Producto abierto desde un enlace compartido, una vez dentro de la app.
   useEffect(() => {
     if (view !== 'main' || !customer?.id) return;
@@ -118,13 +130,14 @@ function AppInner() {
   else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
   else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
   else if (view === 'fotos-ia')      content = <FotosIA onClose={() => goTab('me')}/>;
+  else if (view === 'avisos')        content = <Avisos onClose={() => goTab('me')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
-    if (tab === 'selva') content = <MiSelva onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
+    if (tab === 'selva') content = <MiSelva key={toque} onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
-    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')}/>;
+    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')} onAvisos={() => setView('avisos')}/>;
   }
 
   return (

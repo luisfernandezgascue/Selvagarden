@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { apagarAvisos } from './avisos';
 
 export async function signInWithGoogle() {
   if (!supabase) throw new Error('Supabase not configured');
@@ -50,6 +51,7 @@ export async function signInWithEmail(email, password) {
 
 export async function signOut() {
   if (!supabase) return;
+  await apagarAvisos(); // los avisos de esta cuenta dejan de llegar a este móvil
   await supabase.auth.signOut();
 }
 
