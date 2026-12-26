@@ -3,3 +3,6 @@
 export const WHATSAPP = '';
 
 export const enlaceWhatsApp = (texto) => (WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}` : null);
+
+// La web de la tienda. Cambiarla aquí cuando haya dominio propio.
+export const TIENDA_ONLINE = 'https://3vhr9z-ni.myshopify.com';

@@ -35,3 +35,8 @@ test('en la web, dos tamaños del mismo producto no se llaman igual', () => {
   assert.equal(tituloWeb({ nombre: 'Jardinera Herstera Balcony', color: 'AN', talla: 'J80' }), 'Jardinera Herstera Balcony · Antracita · 80 cm');
   assert.equal(tituloWeb({ nombre: 'Perejil', color: '00', talla: 'P12' }), 'Perejil · Maceta de 12 cm'); assert.equal(tituloWeb({ nombre: 'HERSTERA XL', color: 'GR', talla: 'P40' }), 'HERSTERA XL');
 });
+
+test('la historia de la marca no adelanta la tienda ni nombra a nadie más', () => {
+  const yo = readFileSync('src/screens/Yo.jsx', 'utf8'); const texto = yo.slice(yo.indexOf('function Historia('), yo.indexOf('function OrdersModal('));
+  assert.match(texto, /Da Silva/); assert.doesNotMatch(texto, /Olaz|Pamplona|Navarra|Riviera|Manresa|Uniplant|1964|abril/i);
+});
