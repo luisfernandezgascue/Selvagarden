@@ -10,7 +10,7 @@ const tarea = (tipo, nombre) => ({ tipo, planta: { id: nombre, nombre } });
 test('el aviso dice lo que hay que hacer, junta las plantas y no insiste si no hay nada', () => {
   assert.deepEqual(textoAviso([tarea('tierra', 'Strelitzia')]), { titulo: 'Strelitzia te necesita hoy', cuerpo: 'Mira la tierra: Strelitzia.', n: 1, ir: 'selva' });
   const v = textoAviso([tarea('frio', 'Sábila'), tarea('tierra', 'Caucho'), tarea('tierra', 'Malanga')]); assert.equal(v.titulo, 'Hoy, 3 plantas te necesitan'); assert.equal(v.cuerpo, 'Protege del frío: Sábila. Mira la tierra: Caucho y Malanga.');
-  assert.match(textoAviso(['a', 'b', 'c', 'd', 'e'].map((n) => tarea('tierra', n))).cuerpo, /a, b y 3 más/); assert.equal(textoAviso([tarea('tierra', 'Zamia'), tarea('mirada', 'Zamia')]).n, 1);
+  assert.match(textoAviso(['a', 'b', 'c', 'd', 'e'].map((n) => tarea('tierra', n))).cuerpo, /a, b y 3 más/); assert.deepEqual(textoAviso([tarea('tierra', 'Zamia'), tarea('mirada', 'Zamia')]), textoAviso([tarea('tierra', 'Zamia')]));
   assert.equal(textoAviso([]), null); assert.equal(textoAviso([tarea('sitio', 'Zamia')]), null);
 });
 
@@ -73,4 +73,10 @@ test('naranja: solo la planta que pide algo, y siempre dice qué', () => {
   const ctx = { especie: ESPECIE, zona: { fuera: false, luz: 'media' }, hoy: '2026-12-26' }; const a = planta('1a'); const b = planta('1b', { ultimo_riego: '2026-12-25' }); const tareas = [{ tipo: 'tierra', planta: a }, { tipo: 'mirada', planta: a }];
   assert.deepEqual(loQuePide(a, ctx, tareas), { texto: 'Mira la tierra hoy', hoy: true }); assert.equal(loQuePide(b, ctx, tareas), null); assert.equal(cuantasNecesitan(tareas), 1);
   assert.deepEqual(loQuePide({ ...b, estado: 'vigilar', motivo: 'Le falta luz' }, ctx, tareas), { texto: 'Le falta luz', hoy: false }); assert.equal(loQuePide({ ...a, estado: 'riesgo', motivo: 'Puede ser un hongo' }, ctx, tareas).texto, 'Puede ser un hongo');
+});
+
+test('el aviso cuenta todas las plantas que piden algo hoy, igual que la app', async () => {
+  const db = base(); const de = db.from; const cinco = ['1a', '1b', '1c', '1d', '1e'].map((id) => planta(id));
+  db.from = (t) => { if (t !== 'plantas_cliente') return de(t); const q = { select: () => q, in: () => q, is: () => q, limit: () => q, then: (si) => si({ data: cinco }) }; return q; };
+  const { enviados } = await llamar(db, { method: 'GET' }); assert.equal(enviados[0][1].titulo, 'Hoy, 5 plantas te necesitan'); assert.equal(enviados[0][1].n, 5); assert.match(enviados[0][1].cuerpo, /Planta 1a, Planta 1b y 3 más/);
 });

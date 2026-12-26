@@ -35,6 +35,8 @@ export default function MiSelva({ onTab, onDisena, destino }) {
   const contenido = v.id !== 'inicio' && !s.cargando && pantallas[v.id]?.();
   if (v.id !== 'inicio' && !s.cargando && !contenido) return <Phone><div className="dis"><div className="dis-cab"><button aria-label="Volver" onClick={inicio}><Icon.ArrowLeft size={22}/></button></div><div className="dis-cuerpo"><p className="ayuda">Esta planta ya no está en tu lista.</p></div></div><TabBar active="selva" onChange={(t) => (t === 'selva' ? inicio() : onTab(t))}/></Phone>;
 
+  const diagnostico = <button className="mp-diag" onClick={() => ir('guia')}><i aria-hidden="true"><Icon.Camera size={22}/></i><span>¿Qué le pasa a mi planta?<small>Diagnóstico con foto o sin ella</small></span><Icon.Chevron size={18}/></button>;
+
   return (
     <Phone>
       <div className="dis">
@@ -44,13 +46,13 @@ export default function MiSelva({ onTab, onDisena, destino }) {
             <>
               <h1>{nombre ? `Hola, ${nombre}` : 'Mi Selva'}</h1>
               {s.error && <p className="dis-error" role="alert" style={{ marginTop: 12 }}>{s.error} <button className="suave" onClick={s.cargar}>Probar otra vez</button></p>}
-              {s.plantas.length > 0 && <Hoy s={s} ir={ir}/>}
+              {s.plantas.length > 0 && <Hoy s={s} ir={ir}>{diagnostico}</Hoy>}
               {!s.plantas.length && !s.error && <div className="mp-vacia"><b>Apunta tu primera planta</b><p>Te decimos cuándo mirarla y qué necesita. Da igual dónde la compraste.</p><button className="principal" onClick={() => ir('anadir')}>Añadir una planta</button></div>}
+              {!s.plantas.length && diagnostico}
               {s.plantas.length > 0 && <Lista s={s} ir={ir}/>}
               <Flores s={s}/>
               <div className="mp-titulo"><h2>Te ayudamos</h2></div>
               <div className="mp-ayudas">
-                <button onClick={() => ir('guia')}><i aria-hidden="true">🩺</i><b>¿Qué le pasa a mi planta?</b></button>
                 <button onClick={() => ir('especies')}><i aria-hidden="true">📖</i><b>Guía de plantas</b></button>
                 <button onClick={() => ir('ramo')}><i aria-hidden="true">💐</i><b>Inspirar un ramo</b></button>
               </div>

@@ -46,7 +46,7 @@ async function pasada(db, enviar, ahora) {
     for (const id of ids) {
       total.personas++;
       const suyo = (x) => x.customer_id === id; const cp = clientes.find((c) => c.id === id)?.codigo_postal;
-      const texto = textoAviso(tareasDeHoy({ plantas: plantas.filter(suyo), zonas: zonas.filter(suyo), especies, cp, hoy }).filter((t) => t.tipo !== 'sitio').slice(0, 3));
+      const texto = textoAviso(tareasDeHoy({ plantas: plantas.filter(suyo), zonas: zonas.filter(suyo), especies, cp, hoy }).filter((t) => t.tipo !== 'sitio'));
       if (!texto) continue;
       const { data: toca, error } = await db.rpc('reservar_aviso', { cliente: id, hoy });
       if (error) { console.error('[avisos] reservar:', error.message); continue; }

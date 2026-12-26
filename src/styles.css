@@ -20,15 +20,23 @@
   --font-sans: 'Jost', -apple-system, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 
+  /* Alto de la pantalla. Con la app instalada, el iPhone descuenta la zona de la hora y deja un hueco debajo
+     de la barra (fallos 254868 y 301108 de WebKit); aquí se le devuelve. Si mide bien, esto no cambia nada. */
+  --alto: 100dvh;
+
   --r-card: 14px;
   --r-btn: 22px;
   --r-pill: 999px;
 }
 
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root { --alto: min(100lvh, calc(100dvh + env(safe-area-inset-top, 0px))); }
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root {
   min-height: 100%;
-  min-height: 100dvh;
+  min-height: var(--alto);
   background-color: #F5F0E8;
 }
 body { font-family: var(--font-sans); color: var(--c-black); }
@@ -37,14 +45,14 @@ a { text-decoration: none; }
 
 /* ============ APP SHELL ============ */
 .app-shell {
-  min-height: 100dvh;
+  min-height: var(--alto);
   background: var(--c-bg);
 }
 
 /* ============ SCREEN ROOT (replaces phone frame) ============ */
 .screen-root {
-  height: 100dvh;
-  min-height: 100dvh;
+  height: var(--alto);
+  min-height: var(--alto);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -177,7 +185,7 @@ a { text-decoration: none; }
 .cart-bar.suelta { padding: 13px 18px; border-radius: var(--r-card); margin-bottom: 10px; background: var(--c-green-light); color: var(--c-green-dark); }
 .cart-bar b { font-weight: 600; }
 .cart-bar > b { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
-.capa-carrito { position: fixed; inset: 0; z-index: 300; }
+.capa-carrito { position: fixed; inset: 0; min-height: var(--alto); z-index: 300; }
 .unidades { display: flex; align-items: center; background: #fff; border: 1px solid var(--c-line); border-radius: var(--r-btn); }
 .unidades button { width: 42px; height: 46px; background: none; border: none; font-size: 20px; color: var(--c-green-dark); }
 .unidades button:disabled { opacity: 0.3; }
@@ -247,24 +255,10 @@ a { text-decoration: none; }
   50% { opacity: 0.5; transform: scale(1.3); }
 }
 
-.header-logo {
-  height: 72px !important;
-  width: auto !important;
-  display: block !important;
-  flex-shrink: 0 !important;
-}
-
-.loading-logo {
-  height: 90px !important;
-  width: auto !important;
-  display: block !important;
-}
-
-.onboarding-logo {
-  height: 120px !important;
-  width: auto !important;
-  display: block !important;
-}
+/* Los logos van recortados a su dibujo: el ancho que se pone aquí es el que se ve. */
+.header-logo { display: block; flex-shrink: 0; width: clamp(130px, 41vw, 172px); height: auto; }
+.loading-logo { display: block; width: min(66vw, 270px); height: auto; margin: 0 auto; }
+.onboarding-logo { display: block; width: auto; height: clamp(96px, calc(34dvh - 75px), 204px); }
 
 /* ============ DISEÑA TU ESPACIO ============ */
 .entrada-disena {
@@ -362,7 +356,7 @@ a { text-decoration: none; }
 .dis-interruptor { width: 48px; height: 28px; border-radius: 99px; background: #C9CEC9; position: relative; flex-shrink: 0; transition: background .2s; }
 .dis-interruptor::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
 [aria-checked="true"] .dis-interruptor { background: var(--c-green-dark); } [aria-checked="true"] .dis-interruptor::after { transform: translateX(20px); }
-.dis-hoja { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.5); }
+.dis-hoja { position: fixed; inset: 0; min-height: var(--alto); z-index: 200; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.5); }
 .dis-hoja > div { width: 100%; max-width: 430px; max-height: 78vh; overflow-y: auto; background: var(--c-bg); border-radius: 22px 22px 0 0; padding: 20px 18px max(24px, env(safe-area-inset-bottom)); }
 .dis-guardado { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; background: #fff; border: none; border-radius: 16px; margin-top: 10px; text-align: left; font-size: 15px; font-weight: 600; }
 .dis-guardado small { display: block; font-weight: 400; font-size: 13px; color: var(--c-gray); margin-top: 2px; }
@@ -453,8 +447,10 @@ a { text-decoration: none; }
 .mp .dis-fila { font-size: 16px; } .mp .dis-fila small { font-size: 14px; }
 .mp-pregunta { font-size: 16px; font-weight: 600; line-height: 1.3; } .mp-pregunta small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--c-gray); margin-top: 3px; }
 .mp-flores { display: grid; gap: 10px; background: #fff; border-radius: 18px; padding: 14px; margin-top: 10px; }
-.mp-flores > div { display: flex; align-items: center; gap: 12px; font-size: 16px; } .mp-flores img { width: 48px; height: 48px; border-radius: 12px; } .mp-flores small { display: block; font-size: 14px; color: var(--c-gray); } .mp-flores p { font-size: 15px; line-height: 1.45; color: var(--c-gray); }
-.mp-ayudas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.mp-flores > div { display: flex; align-items: center; gap: 12px; font-size: 16px; } .mp-flores img { width: 48px; height: 48px; border-radius: 12px; } .mp-flores span { flex: 1; min-width: 0; } .mp-flores button { min-height: 44px; padding: 0 14px; background: var(--c-green-light); color: var(--c-green-dark); border: none; border-radius: 99px; font-size: 15px; font-weight: 600; } .mp-flores small { display: block; font-size: 14px; color: var(--c-gray); } .mp-flores p { font-size: 15px; line-height: 1.45; color: var(--c-gray); }
+.mp-diag { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; margin-top: 12px; padding: 10px 14px; background: #fff; border: none; border-radius: 18px; box-shadow: 0 2px 14px rgba(0,0,0,0.05); text-align: left; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.mp-diag > i { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: var(--c-green-light); color: var(--c-green-dark); } .mp-diag > span { flex: 1; } .mp-diag small { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; color: var(--c-gray); } .mp-diag > svg { flex-shrink: 0; color: var(--c-green-dark); }
+.mp-ayudas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
 .mp-ayudas button { display: flex; flex-direction: column; align-items: center; gap: 8px; background: #fff; border: none; border-radius: 18px; padding: 16px 6px; font-size: 15px; line-height: 1.25; } .mp-ayudas i { font-style: normal; font-size: 26px; line-height: 1; } .mp-ayudas b { font-weight: 600; }
 .mp .entrada-disena { margin: 0; width: 100%; } .mp .entrada-disena span { font-size: 15px; }
 .mp-cp { background: #fff; border-radius: 18px; padding: 14px; margin-top: 12px; }

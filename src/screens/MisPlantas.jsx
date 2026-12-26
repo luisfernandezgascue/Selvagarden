@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { nombreProducto } from '../lib/producto';
-import { buscarEspecies, cuando, cpValido, provinciaDe, sumar } from '../lib/cuidados';
+import { DIAS_FLORES, buscarEspecies, cuando, cuantasNecesitan, cpValido, provinciaDe, sumar } from '../lib/cuidados';
 import { historia } from '../lib/plantas';
 import { NO_GUARDADO } from '../lib/useSelva';
 import { useCustomer } from '../context/CustomerContext';
@@ -29,7 +29,7 @@ const PREGUNTAS = {
 };
 const POR_DIA = 3;
 
-export function Hoy({ s, ir }) {
+export function Hoy({ s, ir, children }) {
   const [hecho, setHecho] = useState(null); const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState('');
   const [cuenta, setCuenta] = useState(() => { const g = guardado.leer('selva_hoy'); return g?.dia === s.hoy ? g.n : 0; });
   const [seguir, setSeguir] = useState(false);
@@ -57,7 +57,7 @@ export function Hoy({ s, ir }) {
 
   const preparar = s.tareas.filter((t) => t.tipo === 'sitio'); const resto = s.tareas.filter((t) => t.tipo !== 'sitio');
   const queda = seguir ? resto : resto.slice(0, Math.max(0, POR_DIA - cuenta));
-  const t = preparar[0] || queda[0]; const total = preparar.length || queda.length;
+  const t = preparar[0] || queda[0]; const total = preparar.length || cuantasNecesitan(resto); // el mismo número que sale en «Tus plantas»
   const primera = s.plantas.map((p) => s.proximo(p)).filter((p) => p.tipo === 'tierra' && p.dia > s.hoy).sort((a, b) => a.dia.localeCompare(b.dia))[0];
 
   return (
@@ -89,6 +89,7 @@ export function Hoy({ s, ir }) {
       ) : (
         <div className="mp-aldia"><b>Todo al día</b>{primera && <p>{primera.texto}.</p>}</div>
       )}
+      {children}
       <OfreceAvisos s={s} luego={<PideCP s={s}/>}/>
     </section>
   );
@@ -151,13 +152,21 @@ export function Lista({ s, ir }) {
   );
 }
 
+// Se van solas a las dos semanas. «Quitar» se recuerda en este móvil: para tan pocos días no hace falta más.
+const claveFlor = (f) => `${f.producto.id} ${f.dia}`;
 export function Flores({ s }) {
-  if (!s.flores.length) return null;
+  const [fuera, setFuera] = useState(() => guardado.leer('selva_flores_fuera') || []); const [ultima, setUltima] = useState(null);
+  const poner = (lista) => { setFuera(lista); guardado.poner('selva_flores_fuera', lista); };
+  const quitar = (f) => { poner([...fuera.filter((k) => k.slice(-10) >= sumar(s.hoy, -DIAS_FLORES)), claveFlor(f)]); setUltima(f); };
+  const flores = s.flores.filter((f) => !fuera.includes(claveFlor(f)));
+  const dicho = ultima && <p className="mp-hecho" role="status" style={{ marginTop: 10 }}><span>{nombreProducto(ultima.producto)}: fuera de tus flores.</span><button onClick={() => { poner(fuera.filter((k) => k !== claveFlor(ultima))); setUltima(null); }}>Deshacer</button></p>;
+  if (!flores.length) return dicho ? <section aria-label="Tus flores" style={{ marginTop: 28 }}>{dicho}</section> : null;
   return (
     <section aria-label="Tus flores">
-      <div className="mp-titulo"><h2>Tus flores</h2></div>
-      <div className="mp-flores">{s.flores.map((f) => <div key={f.producto.id}><Foto s={s} producto={f.producto}/><span><b>{nombreProducto(f.producto)}</b><small>{f.dias === 0 ? 'Compradas hoy' : f.dias === 1 ? 'Compradas ayer' : `Hace ${f.dias} días`}</small></span></div>)}
-        <p>Cambia el agua cada dos días y corta un poco el tallo. Lejos del sol, del radiador y de la fruta duran más.</p></div>
+      <div className="mp-titulo"><h2>Tus flores</h2></div>{dicho}
+      <div className="mp-flores">{flores.map((f) => <div key={f.producto.id}><Foto s={s} producto={f.producto}/><span><b>{nombreProducto(f.producto)}</b><small>{f.dias === 0 ? 'Compradas hoy' : f.dias === 1 ? 'Compradas ayer' : `Hace ${f.dias} días`}</small></span><button aria-label={`Quitar ${nombreProducto(f.producto)}`} onClick={() => quitar(f)}>Quitar</button></div>)}
+        <p>Cambia el agua cada dos días y corta un poco el tallo. Lejos del sol, del radiador y de la fruta duran más.</p>
+        <p>Se quitan solas a las dos semanas. Si se pasan antes, pulsa «Quitar».</p></div>
     </section>
   );
 }

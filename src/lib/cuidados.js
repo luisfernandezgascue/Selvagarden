@@ -203,7 +203,8 @@ export function macetaDe(p, etiqueta) {
   const cm = Number(etiqueta?.diametro_cm) || Number(/^P(\d+)$/.exec(p?.talla || '')?.[1]) || 0;
   return !cm ? 'mediana' : cm <= 12 ? 'pequena' : cm <= 24 ? 'mediana' : 'grande';
 }
-/** Las líneas de los pedidos, ya separadas: plantas para apuntar y flores de los últimos 14 días. */
+export const DIAS_FLORES = 14;
+/** Las líneas de los pedidos, ya separadas: plantas para apuntar y flores de las últimas dos semanas. */
 export function repartirPedidos(pedidos, productos, etiquetas, hoy) {
   const plantas = new Map(); const flores = new Map();
   for (const o of pedidos) {
@@ -216,7 +217,7 @@ export function repartirPedidos(pedidos, productos, etiquetas, hoy) {
       if (tipo === 'planta') {
         const compra = `${o.id}:${p.id}`; const ya = plantas.get(compra);
         plantas.set(compra, { compra, product_id: p.id, producto: p, especie: et?.especie || null, unidades: Math.min(999, (ya?.unidades || 0) + n), maceta: macetaDe(p, et), desde: dia });
-      } else if (tipo === 'flor' && diasEntre(dia, hoy) <= 14 && !flores.has(p.id)) flores.set(p.id, { producto: p, dia, dias: diasEntre(dia, hoy) });
+      } else if (tipo === 'flor' && diasEntre(dia, hoy) <= DIAS_FLORES && !flores.has(p.id)) flores.set(p.id, { producto: p, dia, dias: diasEntre(dia, hoy) });
     }
   }
   return { plantas: [...plantas.values()], flores: [...flores.values()] };

@@ -31,7 +31,7 @@ class ErrorBoundary extends Component {
   componentDidCatch(e, i) { console.error('[ErrorBoundary]', e, i); }
   render() {
     if (this.state.error) return (
-      <div style={{ minHeight:'100dvh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'#F5F0E8', padding:32, textAlign:'center' }}>
+      <div style={{ minHeight:'var(--alto)', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'#F5F0E8', padding:32, textAlign:'center' }}>
         <p style={{ fontFamily:'serif', fontSize:22, color:'#2D5A3D', marginBottom:12 }}>Selva Garden</p>
         <p style={{ fontSize:14, color:'#888', marginBottom:20 }}>Algo salió mal. Por favor recarga la página.</p>
         <button onClick={() => window.location.reload()} style={{ background:'#2D5A3D', color:'#fff', border:'none', borderRadius:22, padding:'12px 24px', fontSize:14, cursor:'pointer' }}>Recargar</button>
@@ -47,10 +47,10 @@ class ErrorBoundary extends Component {
 
 function LoadingScreen() {
   return (
-    <div style={{ minHeight:'100dvh', display:'flex', alignItems:'center', justifyContent:'center', background:'#F5F0E8' }}>
+    <div style={{ minHeight:'var(--alto)', display:'flex', alignItems:'center', justifyContent:'center', background:'#F5F0E8' }}>
       <div style={{ textAlign:'center' }}>
         <div style={{ width:48, height:48, borderRadius:'50%', border:'3px solid #E8F0EA', borderTopColor:'#2D5A3D', animation:'spinSlow 0.8s linear infinite', margin:'0 auto 16px' }}/>
-        <img src="/brand/SelvaGarden_horizontal_claro.svg?v=4" alt="Selva Garden" className="loading-logo"/>
+        <img src="/brand/logo-horizontal.png" alt="Selva Garden" className="loading-logo"/>
       </div>
     </div>
   );

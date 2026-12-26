@@ -20,7 +20,7 @@ export function TabBar({ active = 'home', onChange = () => {} }) {
       <Tab id="shop" icon={<Icon.Shop size={22}/>} label="Tienda"/>
       <button className="tab-btn center" onClick={() => onChange('selva')} aria-label={pendientes ? `Mi Selva, ${pendientes} ${pendientes === 1 ? 'planta te necesita' : 'plantas te necesitan'}` : undefined}>
         <div className="tab-center-circle">{pendientes > 0 && <span className="punto-aviso" aria-hidden="true"/>}
-          <img src="/brand/SelvaGarden_pictograma_oscuro_512.png" alt="Mi Selva" style={{ width: '32px', height: '32px', objectFit: 'contain' }}/>
+          <img src="/brand/hoja-clara.svg" alt="" style={{ height: 31, width: 'auto', display: 'block' }}/>
         </div>
         <span className="tab-lbl" style={{ marginTop: 1, fontWeight: active === 'selva' ? 600 : 500, color: active === 'selva' ? '#2D5A3D' : '#666' }}>Mi Selva</span>
       </button>
