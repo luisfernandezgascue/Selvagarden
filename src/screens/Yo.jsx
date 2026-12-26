@@ -3,10 +3,10 @@ import { Phone, TabBar, SectionHeader, iconBtn } from '../components';
 import { Icon } from '../icons';
 import { euros } from '../lib/precio';
 import { signOut } from '../lib/auth';
-import { TIENDA_ONLINE } from '../lib/contacto';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { isAdmin as checkAdmin } from '../lib/admin';
+import { TIENDA_ONLINE } from '../lib/contacto';
 import { supabase } from '../lib/supabase';
 import { resumirSincronizacion } from '../lib/sincronizacion';
 
