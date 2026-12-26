@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import QRCode from 'qrcode';
 import { supabase } from '../lib/supabase';
+import { leerCatalogo, PRODUCT_SELECT } from '../lib/catalogo';
 import { euros } from '../lib/precio';
 
 const SITE_URL = 'https://selvagarden.vercel.app';
@@ -156,12 +157,8 @@ export default function Etiquetas() {
   useEffect(() => {
     async function load() {
       if (!supabase) { setLoading(false); return; }
-      const { data } = await supabase
-        .from('products')
-        .select('*, plant_care(*), subfamily:product_subfamilies(nombre, family:product_families(nombre))')
-        .eq('activo', true)
-        .order('nombre');
-      const all = data || [];
+      const all = await leerCatalogo(supabase, `${PRODUCT_SELECT}, plant_care(*)`).catch((e) => { console.error('[etiquetas]', e.message); return []; });
+      all.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
       setAllProducts(all);
       setSelected(new Set(all.map(p => p.id)));
       setLoading(false);
