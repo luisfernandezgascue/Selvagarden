@@ -1,12 +1,5 @@
 import { supabase } from './supabase';
-
-const PRODUCT_SELECT = `
-  *,
-  subfamily:product_subfamilies(
-    id, nombre, slug, codigo, orden,
-    family:product_families(id, nombre, slug, codigo, orden)
-  )
-`;
+import { leerCatalogo, PRODUCT_SELECT } from './catalogo';
 
 function sortProducts(products) {
   return (products || []).sort((a, b) => {
@@ -20,24 +13,12 @@ function sortProducts(products) {
 
 export async function fetchProducts() {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT)
-    .eq('activo', true);
-  if (error) console.error('[db] fetchProducts:', error.message);
-  return sortProducts(data);
+  try { return sortProducts(await leerCatalogo(supabase)); }
+  catch (e) { console.error('[db] fetchProducts:', e.message); return []; }
 }
 
 export async function fetchFeaturedProduct() {
   if (!supabase) return null;
-  const { data: feat } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT)
-    .eq('activo', true)
-    .eq('featured', true)
-    .limit(1)
-    .maybeSingle();
-  if (feat) return feat;
   const { data: mons } = await supabase
     .from('products')
     .select(PRODUCT_SELECT)
@@ -71,14 +52,7 @@ export async function fetchProductWithCare(productId) {
   if (!supabase || !productId) return null;
   const { data, error } = await supabase
     .from('products')
-    .select(`
-      *,
-      plant_care(*),
-      subfamily:product_subfamilies(
-        nombre, slug, codigo,
-        family:product_families(nombre, slug, codigo)
-      )
-    `)
+    .select(`${PRODUCT_SELECT}, plant_care(*)`)
     .eq('id', productId)
     .single();
   if (error) console.error('[db] fetchProductWithCare:', error.message);
