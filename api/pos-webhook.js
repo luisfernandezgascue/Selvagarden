@@ -1,4 +1,4 @@
-// Square avisa aquí de cada cobro de la caja.
+// Square avisa aquí de cada cobro de la caja, y otra vez con cada devolución.
 import { createClient } from '@supabase/supabase-js';
 import { clienteSquare } from './_lib/square.js';
 import { firmaValida, registrarCobro } from './_lib/venta-square.js';
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
       supabase: createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }),
       sq: clienteSquare(SQUARE_ACCESS_TOKEN),
     });
-    console.log('[pos-webhook]', JSON.stringify({ nuevo: r.nuevo, omitido: r.omitido, pedido: r.pedido }));
+    console.log('[pos-webhook]', JSON.stringify({ nuevo: r.nuevo, omitido: r.omitido, pedido: r.pedido, devolucion: r.devolucion }));
     return res.status(200).json({ ok: true, ...(r.omitido ? { omitido: r.omitido } : { nuevo: r.nuevo }) });
   } catch (e) {
     console.error('[pos-webhook]', e.message);

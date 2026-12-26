@@ -263,6 +263,7 @@ export default function MiTarjeta({ onTab }) {
           {transactions.length > 0 ? transactions.map((tx, i) => {
             const pts = tx.puntos_ganados > 0 ? `+${tx.puntos_ganados}` : `-${tx.puntos_usados || 0}`;
             const desc = tx.origen === 'compra' ? 'Compra en tienda'
+              : tx.origen === 'devolucion' ? 'Devolución'
               : tx.origen === 'bienvenida' ? 'Bono de bienvenida'
               : tx.origen === 'referido' ? 'Referido convertido'
               : tx.origen || 'Movimiento';

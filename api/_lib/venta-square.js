@@ -46,19 +46,35 @@ export async function registrarCobro({ aviso, supabase, sq }) {
   const importe = euros(pago.total_money);
   if (!(importe > 0)) return { omitido: 'importe cero' };
 
-  // Square repite el aviso y lo manda otra vez si se devuelve el dinero: si ya está, no se consulta nada más.
-  const { data: ya, error: e1 } = await supabase.from('ordenes').select('id').eq('square_payment_id', pago.id).maybeSingle();
+  // Square repite el aviso, y lo manda otra vez con cada devolución: si la venta ya está, solo se mira lo devuelto.
+  const { data: ya, error: e1 } = await supabase.from('ordenes').select('id, devuelto').eq('square_payment_id', pago.id).maybeSingle();
   if (e1) throw new Error(`buscar cobro: ${e1.message}`);
-  if (ya) return { nuevo: false };
-
-  const { data: r, error } = await supabase.rpc('registrar_venta_square', {
-    pago: pago.id, cliente_square: pago.customer_id || null, lineas: await leerLineas(sq, supabase, pago), importe, cuando: pago.created_at || null,
-  });
-  if (error) throw new Error(`guardar venta: ${error.message}`);
-
-  if (r.nuevo && r.nivel) {
-    const note = [r.nivel.toUpperCase(), DESCUENTO[r.nivel] || 'Sin descuento', r.socio].filter(Boolean).join(' · ');
-    await sq('PUT', `/customers/${pago.customer_id}`, { note }).catch((e) => console.error('[pos-webhook] nota del cliente:', e.message));
+  let r = { nuevo: false };
+  if (!ya) {
+    const { data, error } = await supabase.rpc('registrar_venta_square', {
+      pago: pago.id, cliente_square: pago.customer_id || null, lineas: await leerLineas(sq, supabase, pago), importe, cuando: pago.created_at || null,
+    });
+    if (error) throw new Error(`guardar venta: ${error.message}`);
+    r = data;
+    if (r.nuevo) await ponerNota(sq, pago.customer_id, r);
   }
+  if (euros(pago.refunded_money) > 0 || Number(ya?.devuelto) > 0) r = { ...r, devolucion: await registrarDevolucion({ pago, supabase, sq }) };
   return r;
+}
+
+/** Los avisos pueden llegar desordenados: lo devuelto se pregunta a Square en el momento. */
+async function registrarDevolucion({ pago, supabase, sq }) {
+  const { payment } = await sq('GET', `/payments/${pago.id}`);
+  if (!payment) throw new Error('devolución: Square no da el cobro');
+  const { data: d, error } = await supabase.rpc('anotar_devolucion_square', { pago: pago.id, total_devuelto: euros(payment.refunded_money) });
+  if (error) throw new Error(`guardar devolución: ${error.message}`);
+  if (d.cambia) await ponerNota(sq, pago.customer_id, d);
+  return d.cambia;
+}
+
+/** El nivel, a la vista en la ficha del cliente en la caja. */
+async function ponerNota(sq, cliente, { nivel, socio }) {
+  if (!cliente || !nivel) return;
+  const note = [nivel.toUpperCase(), DESCUENTO[nivel] || 'Sin descuento', socio].filter(Boolean).join(' · ');
+  await sq('PUT', `/customers/${cliente}`, { note }).catch((e) => console.error('[pos-webhook] nota del cliente:', e.message));
 }
