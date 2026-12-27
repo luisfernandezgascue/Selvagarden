@@ -9,10 +9,11 @@ import { prepararFoto } from '../lib/foto';
 import { consultarIA } from '../lib/ia';
 import { NO_GUARDADO } from '../lib/useSelva';
 import { Op, PideCP } from './MisPlantas';
+import Remedios from './Remedios';
 
 /** Una foto, una consulta a la IA y su respuesta. Dice antes cuántas quedan; si no quedan, no deja gastar y ofrece otra salida. */
-export function ConsultaFoto({ s, ruta, elegirFoto = 'Hacer una foto', boton, pensando, titulo, salida, alTener, children }) {
-  const fileRef = useRef(); const [saldo, setSaldo] = useState(undefined); const [foto, setFoto] = useState(null); const [estado, setEstado] = useState(''); const [texto, setTexto] = useState(null); const [error, setError] = useState('');
+export function ConsultaFoto({ s, ruta, elegirFoto = 'Hacer una foto', boton, pensando, titulo, salida, alTener, despues, children }) {
+  const fileRef = useRef(); const [saldo, setSaldo] = useState(undefined); const [foto, setFoto] = useState(null); const [estado, setEstado] = useState(''); const [texto, setTexto] = useState(null); const [necesita, setNecesita] = useState([]); const [error, setError] = useState('');
   const mirarSaldo = useCallback(() => saldoFotos().then(setSaldo), []);
   useEffect(() => { mirarSaldo(); }, [mirarSaldo]);
   async function elegir(e) {
@@ -22,7 +23,7 @@ export function ConsultaFoto({ s, ruta, elegirFoto = 'Hacer una foto', boton, pe
   }
   async function analizar() {
     setEstado('pensando'); setError('');
-    try { const t = await consultarIA(ruta, foto); setTexto(t); alTener?.(t); } catch (e) { setError(e.message); } finally { setEstado(''); mirarSaldo(); }
+    try { const r = await consultarIA(ruta, foto); setTexto(r.texto); setNecesita(r.necesita); alTener?.(r.texto); } catch (e) { setError(e.message); } finally { setEstado(''); mirarSaldo(); }
   }
   const hay = saldo === null || hayFotos(saldo); // si no se puede leer el saldo, decide el servidor
   const masConCP = saldo && saldo.grupo === 'sin_cp' && saldo.motivo !== 'parada' && saldo.motivo !== 'reservada';
@@ -32,6 +33,7 @@ export function ConsultaFoto({ s, ruta, elegirFoto = 'Hacer una foto', boton, pe
       {error && <p className="dis-error" role="alert">{error}</p>}
       {foto && <img className={texto ? 'chica' : ''} src={foto} alt="La foto que has elegido"/>}
       {texto && <div className="mp-respuesta" role="status"><b>{titulo}</b><p>{texto}</p>{children?.(texto)}</div>}
+      {texto && despues?.(necesita)}
       {texto && <button className="suave" onClick={() => { setTexto(null); setFoto(null); }}>Probar con otra foto</button>}
       {saldo !== undefined && !texto && (hay ? (
         foto ? <><button className="principal" disabled={Boolean(estado)} onClick={analizar}>{estado === 'pensando' ? pensando : boton}</button><button className="suave" disabled={Boolean(estado)} onClick={() => fileRef.current?.click()}>Elegir otra foto</button></>
@@ -44,7 +46,7 @@ export function ConsultaFoto({ s, ruta, elegirFoto = 'Hacer una foto', boton, pe
 }
 
 /** «¿Qué le pasa?»: dos toques, sin IA. La foto queda para cuando no se ve claro. */
-export function Guia({ s, planta, listo }) {
+export function Guia({ s, planta, listo, verProducto }) {
   const [sin, setSin] = useState(null); const [op, setOp] = useState(null); const [conFoto, setConFoto] = useState(false); const [dicho, setDicho] = useState(''); const [fallo, setFallo] = useState('');
   async function resolver(o) {
     setOp(o); setDicho(''); setFallo('');
@@ -54,7 +56,8 @@ export function Guia({ s, planta, listo }) {
   async function regada() { try { await s.responder(planta, 'riego', {}); setDicho('Regada. Apuntado en su ficha.'); setOp({ ...op, regada: false }); } catch { setFallo(NO_GUARDADO); } }
   const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Mi planta${planta ? ` (${planta.nombre})` : ''}: ${sin?.texto || 'no sé qué le pasa'}. ¿Me ayudáis?`);
   const bloqueFoto = (
-    <ConsultaFoto s={s} ruta="/api/diagnose" boton="Analizar esta planta" pensando="Mirando tu planta…" titulo="Lo que vemos en la foto" alTener={(t) => planta && apuntarFoto(planta, t)} salida={whatsapp && <a className="principal" href={whatsapp} target="_blank" rel="noopener noreferrer">Preguntar a la tienda</a>}/>
+    <ConsultaFoto s={s} ruta="/api/diagnose" boton="Analizar esta planta" pensando="Mirando tu planta…" titulo="Lo que vemos en la foto" alTener={(t) => planta && apuntarFoto(planta, t)} salida={whatsapp && <a className="principal" href={whatsapp} target="_blank" rel="noopener noreferrer">Preguntar a la tienda</a>}
+      despues={(necesita) => <Remedios s={s} planta={planta} necesita={necesita} verProducto={verProducto}/>}/>
   );
 
   if (op) return (
@@ -62,6 +65,7 @@ export function Guia({ s, planta, listo }) {
       <p className="ayuda">{sin.texto} · {op.texto}</p><h1>{op.causa}</h1>
       {op.grave && <p className="dis-aviso">Conviene hacerlo hoy.</p>}
       <h2>Qué hacer</h2><ol className="mp-pasos">{op.hacer.map((h) => <li key={h}>{h}</li>)}</ol>
+      <Remedios s={s} planta={planta} necesita={op.necesita} verProducto={verProducto}/>
       {dicho && <p className="mp-hecho" role="status"><span>{dicho}</span></p>}{fallo && <p className="dis-error" role="alert">{fallo}</p>}
       {planta && op.regada && <button className="principal" onClick={regada}>Ya la he regado</button>}
       <button className={planta && op.regada ? 'suave' : 'principal'} onClick={listo}>Hecho</button>

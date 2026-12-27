@@ -8,7 +8,7 @@ import { Guia, InspirarRamo } from './Guia';
 
 const Cargando = () => <div className="mp-cargando" role="status" aria-label="Cargando"><i/></div>;
 
-export default function MiSelva({ onTab, onDisena, destino }) {
+export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
   const { customer } = useCustomer(); const s = useSelva();
   const [pila, setPila] = useState(destino ? [{ id: destino }] : []); // por dónde ha ido entrando, para poder volver
   const cuerpo = useRef(null); const v = pila[pila.length - 1] || { id: 'inicio' };
@@ -23,9 +23,9 @@ export default function MiSelva({ onTab, onDisena, destino }) {
     sitio: () => <DondeVive s={s} planta={planta} listo={() => (v.nueva ? inicio() : volver())}/>,
     zona: () => zona && <EditarZona key={zona.id} s={s} zona={zona} listo={volver}/>,
     anadir: () => <Anadir s={s} listo={(p) => setPila([{ id: 'sitio', plantaId: p.id, nueva: true }])}/>,
-    maceta: () => planta && <CambioMaceta s={s} planta={planta} listo={volver} tienda={tienda}/>,
+    maceta: () => planta && <CambioMaceta s={s} planta={planta} listo={volver} tienda={tienda} verProducto={verProducto}/>,
     baja: () => planta && <Baja s={s} planta={planta} listo={inicio}/>,
-    guia: () => <Guia key={v.plantaId || 'guia'} s={s} planta={planta} listo={volver}/>,
+    guia: () => <Guia key={v.plantaId || 'guia'} s={s} planta={planta} listo={volver} verProducto={verProducto}/>,
     ramo: () => <InspirarRamo s={s} tienda={tienda}/>,
     especies: () => <><h1>Guía de plantas</h1><p className="ayuda">Lo que le gusta a cada una.</p><Buscador s={s} elegir={(e) => ir('especie', { especie: e })}/></>,
     especie: () => <><div className="mp-portada"><Foto s={s} producto={s.fotos[v.especie.slug] || { nombre: v.especie.nombre }}/></div><h1>{v.especie.nombre}</h1><p className="ayuda" style={{ marginTop: 2 }}><i>{v.especie.botanico}</i></p><LoQueLeGusta e={v.especie}/>

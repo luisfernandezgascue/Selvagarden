@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { funcionConFoto, MENSAJES } from '../api/_lib/ia-foto.js';
 import { avisarFotos, escalonFotos } from '../api/_lib/gasto.js';
 import { crearHandler, buildHtml } from '../api/send-presupuesto.js';
+import { separarNecesita } from '../src/lib/remedios.js';
 import { ADMIN_EMAILS } from '../src/lib/admin.js';
 
 Object.assign(process.env, { SUPABASE_URL: 'https://x.test', SUPABASE_SERVICE_KEY: 'x', ANTHROPIC_API_KEY: 'x', RESEND_API_KEY: 'x' });
@@ -111,4 +112,11 @@ test('presupuestos por email: solo el equipo, con email y líneas', async () => 
 test('lo que escribe el cliente sale como texto en el email', () => {
   const html = buildHtml({ cliente_nombre: '<img src=x onerror=1>', notas: '<script>1</script>', items: [{ nombre: '<b>Rosa</b>', cantidad: '<i>', precio_unit: 1, subtotal: 1 }], total: 1 });
   assert.doesNotMatch(html, /<img src=x|<script>|<b>Rosa|<i>/); assert.match(html, /&lt;b&gt;Rosa/);
+});
+
+test('el diagnóstico devuelve aparte lo que necesita la planta', async () => {
+  const res = respuesta();
+  await funcionConFoto({ funcion: 'diagnostico', system: 's', pregunta: 'p', error: 'E', leer: separarNecesita, db: () => base(), avisar: async () => {}, ia: async () => ({ texto: 'Tiene sed.\nNECESITA: riego', coste: 0.01 }) })(
+    { method: 'POST', headers: { authorization: 'Bearer cliente' }, body: { imageBase64: FOTO } }, res);
+  assert.deepEqual(res.cuerpo, { result: 'Tiene sed.', necesita: ['riego'] });
 });

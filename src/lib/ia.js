@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-/** Envía una foto a una función de IA con la sesión del cliente y devuelve el texto. */
+/** Envía una foto a una función de IA con la sesión del cliente. Devuelve el texto y lo que necesita la planta, si lo dice. */
 export async function consultarIA(ruta, foto) {
   const { data: { session } } = await supabase.auth.getSession();
   let res;
@@ -13,5 +13,5 @@ export async function consultarIA(ruta, foto) {
   } catch { throw new Error('Se ha cortado la conexión. Inténtalo de nuevo.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.result) throw new Error(data.error || 'Ahora mismo no podemos analizar tu foto. Inténtalo de nuevo en unos minutos.');
-  return data.result;
+  return { texto: data.result, necesita: Array.isArray(data.necesita) ? data.necesita : [] };
 }

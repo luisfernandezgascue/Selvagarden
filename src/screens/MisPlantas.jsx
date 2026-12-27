@@ -8,6 +8,7 @@ import { NO_GUARDADO } from '../lib/useSelva';
 import { useCustomer } from '../context/CustomerContext';
 import { puedeAvisos } from '../lib/avisos';
 import { useAvisos } from './Avisos';
+import Remedios from './Remedios';
 
 const LUZ = { sol: 'Le da el sol', media: 'Mucha luz, sin sol directo', sombra: 'Poca luz' };
 const guardado = { leer: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, poner: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado */ } } };
@@ -303,7 +304,8 @@ export function Ficha({ s, planta, ir }) {
   );
 }
 
-export function CambioMaceta({ s, planta, listo, tienda }) {
+const PARA_MACETA = ['maceta', 'tierra'];
+export function CambioMaceta({ s, planta, listo, tienda, verProducto }) {
   const [fallo, setFallo] = useState('');
   const poner = async (respuesta) => { try { await s.responder(planta, 'maceta', { respuesta }); listo(); } catch { setFallo(NO_GUARDADO); } };
   return (
@@ -311,6 +313,7 @@ export function CambioMaceta({ s, planta, listo, tienda }) {
       <h1>Cambio de maceta</h1><p className="ayuda">Elige una solo un poco más ancha: de dos a cuatro centímetros más. Pon tierra nueva y riégala al terminar.</p>{fallo && <p className="dis-error" role="alert">{fallo}</p>}
       <h2>Ya está. ¿Cómo es la nueva?</h2>
       <div className="mp-ops"><Op onClick={() => poner('pequena')} sub="Hasta 12 cm de ancho">Pequeña</Op><Op onClick={() => poner('mediana')} sub="De 13 a 24 cm">Mediana</Op><Op onClick={() => poner('grande')} sub="Más de 24 cm">Grande</Op><Op onClick={() => poner('suelo')} sub="Sin maceta">Está en el suelo del jardín</Op></div>
+      <Remedios s={s} planta={planta} necesita={PARA_MACETA} verProducto={verProducto}/>
       <button className="suave" style={{ marginTop: 14 }} onClick={tienda}>Ver macetas en la tienda</button>
     </>
   );

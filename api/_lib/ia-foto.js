@@ -60,9 +60,9 @@ const conectar = () => createClient(process.env.SUPABASE_URL, process.env.SUPABA
 
 /**
  * Crea la función de Vercel.
- * funcion: con qué nombre se cuenta el uso. error: lo que ve el cliente si algo falla.
+ * funcion: con qué nombre se cuenta el uso. error: lo que ve el cliente si algo falla. leer: qué se le devuelve a la app a partir del texto.
  */
-export function funcionConFoto({ funcion, system, pregunta, error, db = conectar, ia = preguntar, avisar = avisarFotos }) {
+export function funcionConFoto({ funcion, system, pregunta, error, leer = (texto) => ({ result: texto }), db = conectar, ia = preguntar, avisar = avisarFotos }) {
   return async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
     const { SUPABASE_URL, SUPABASE_SERVICE_KEY, ANTHROPIC_API_KEY } = process.env;
@@ -91,7 +91,7 @@ export function funcionConFoto({ funcion, system, pregunta, error, db = conectar
       const r = await ia({ system, pregunta, foto, tipo });
       const { data: gasto, error: sinCerrar } = await cerrar(r.coste, true);
       if (sinCerrar) console.error(`[${funcion}] coste:`, sinCerrar.message); else await avisar(supabase, gasto);
-      return res.status(200).json({ result: r.texto });
+      return res.status(200).json(leer(r.texto));
     } catch (e) {
       console.error(`[${funcion}]`, e.message);
       if (contado) await cerrar(e.coste ?? null, false); // una consulta que falla no le gasta la foto al cliente
