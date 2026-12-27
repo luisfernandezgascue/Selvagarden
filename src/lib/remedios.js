@@ -14,7 +14,7 @@ export const MAX_NECESIDADES = 2;
 const enLista = (n) => Object.hasOwn(NECESIDADES, n);
 
 /** Lo que se le pide a la IA al final de su respuesta. */
-export const PEDIR_NECESITA = `- Acaba con una línea aparte que empiece por «NECESITA:» y lleve, como mucho, ${MAX_NECESIDADES} palabras de esta lista, separadas por comas: ${Object.keys(NECESIDADES).join(', ')}. Solo lo que haga falta para lo que has aconsejado. Si no hace falta nada, no estás seguro o no hay una planta: «NECESITA: nada». El cliente no ve esa línea.`;
+export const PEDIR_NECESITA = `- Acaba con una línea aparte que empiece por «NECESITA:» y lleve, como mucho, ${MAX_NECESIDADES} palabras de esta lista, separadas por comas: ${Object.keys(NECESIDADES).join(', ')}. Solo lo imprescindible para resolver el problema principal de esta planta, no para el cuidado de siempre: «riego» solo si le falta agua; «poda» solo si hay partes enfermas o secas que cortar. Escribe «NECESITA: nada» si la planta está sana, si el problema son bichos, si no estás seguro o si no hay una planta. El cliente no ve esa línea.`;
 
 /** Separa el texto que lee el cliente de esa última línea. Lo que no esté en la lista se descarta. */
 export function separarNecesita(texto) {
