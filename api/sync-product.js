@@ -10,6 +10,7 @@
 //   SUPABASE_SERVICE_KEY     service_role key de Supabase
 
 import { detalleProducto } from '../src/lib/producto.js';
+import { coleccionesDe, subfamiliaDe } from './_lib/colecciones.js';
 
 export const config = { runtime: 'edge' };
 
@@ -25,19 +26,6 @@ const SHOPIFY_API = `https://${SHOPIFY_STORE}/admin/api/${API_VERSION}/graphql.j
 
 // Canal "Tienda online" de Selva Garden
 const ONLINE_STORE_PUBLICATION = 'gid://shopify/Publication/376787403084';
-
-const COLLECTION_MAP = {
-  'flores-temporada': 'gid://shopify/Collection/699841511756',
-  'follaje-verde':    'gid://shopify/Collection/699841544524',
-  'plantas-interior': 'gid://shopify/Collection/699841577292',
-  'plantas-exterior': 'gid://shopify/Collection/699841610060',
-  'materos-macetas':  'gid://shopify/Collection/699841642828',
-  'aromas-difusores': 'gid://shopify/Collection/699841675596',
-  'velas-fragancias': 'gid://shopify/Collection/699841708364',
-  'sustratos':        'gid://shopify/Collection/699841741132',
-  'herramientas':     'gid://shopify/Collection/699841773900',
-  'accesorios-deco':  'gid://shopify/Collection/699841806668',
-};
 
 // ─── Handler ──────────────────────────────────────────────────────────────
 export default async function handler(req) {
@@ -69,7 +57,7 @@ export default async function handler(req) {
 
   try {
     const isNew = type === 'INSERT' || !record.shopify_product_id;
-    const result = isNew ? await createProduct(record) : await updateProduct(record);
+    const result = isNew ? await createProduct(record) : await updateProduct(record, type === 'UPDATE' && !!oldRecord && !oldRecord.imagen_url);
     return json({ ok: true, ...result });
   } catch (e) {
     console.error('Sync error:', e);
@@ -160,10 +148,6 @@ function buildProductInput(record) {
   // Si Supabase no tiene descripción, no se pisa la que ya exista en Shopify
   if (record.descripcion_editorial) input.descriptionHtml = record.descripcion_editorial;
 
-  // Solo se une a colecciones; nunca se saca de ninguna (sync no destructivo)
-  const collection = record.subfamilia && COLLECTION_MAP[record.subfamilia];
-  if (collection) input.collectionsToJoin = [collection];
-
   return input;
 }
 
@@ -203,10 +187,13 @@ async function publish(productId) {
 }
 
 // ─── Crear producto nuevo ─────────────────────────────────────────────────
+const fotoDe = (record) => (record.imagen_url ? [{ originalSource: record.imagen_url, mediaContentType: 'IMAGE', alt: tituloWeb(record) }] : []);
+
 async function createProduct(record) {
-  const media = record.imagen_url
-    ? [{ originalSource: record.imagen_url, mediaContentType: 'IMAGE', alt: record.nombre }]
-    : [];
+  const media = fotoDe(record);
+  // Solo al crear: después, las colecciones se ordenan en Shopify y un cambio de precio no las toca.
+  const colecciones = coleccionesDe(await subfamiliaDe(record.subfamily_id, { url: SUPABASE_URL, clave: SUPABASE_KEY }));
+  if (!colecciones.length) console.warn(`Sin colección: ${record.sku}`);
 
   const data = await shopifyGql(
     `mutation productCreate($product: ProductCreateInput!, $media: [CreateMediaInput!]) {
@@ -219,7 +206,7 @@ async function createProduct(record) {
         userErrors { field message }
       }
     }`,
-    { product: buildProductInput(record), media },
+    { product: { ...buildProductInput(record), ...(colecciones.length && { collectionsToJoin: colecciones }) }, media },
   );
   assertNoUserErrors('productCreate', data.productCreate.userErrors);
 
@@ -245,7 +232,7 @@ async function createProduct(record) {
     if (!res.ok) throw new Error(`Supabase writeback failed (${res.status}): ${await res.text()}`);
   }
 
-  return { action: 'created', shopify_product_id: product.id };
+  return { action: 'created', shopify_product_id: product.id, colecciones: colecciones.length };
 }
 
 // Acepta tanto el GID completo como solo el número
@@ -256,12 +243,13 @@ function toProductGid(id) {
 
 // ─── Actualizar producto existente ────────────────────────────────────────
 // Las imágenes solo se envían al crear, para no duplicarlas en cada UPDATE.
-async function updateProduct(record) {
+/** estrenaFoto: el producto no tenía foto y ahora sí. Si ya tenía, no se toca: en Shopify puede haber fotos mejores. */
+async function updateProduct(record, estrenaFoto) {
   const productId = toProductGid(record.shopify_product_id);
 
   const data = await shopifyGql(
-    `mutation productUpdate($product: ProductUpdateInput!) {
-      productUpdate(product: $product) {
+    `mutation productUpdate($product: ProductUpdateInput!, $media: [CreateMediaInput!]) {
+      productUpdate(product: $product, media: $media) {
         product {
           id
           variants(first: 1) { nodes { id } }
@@ -269,7 +257,7 @@ async function updateProduct(record) {
         userErrors { field message }
       }
     }`,
-    { product: { id: productId, ...buildProductInput(record) } },
+    { product: { id: productId, ...buildProductInput(record) }, media: estrenaFoto ? fotoDe(record) : [] },
   );
   assertNoUserErrors('productUpdate', data.productUpdate.userErrors);
 

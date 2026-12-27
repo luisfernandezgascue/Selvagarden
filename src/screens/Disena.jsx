@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
 import { euros } from '../lib/precio';
 import { nombreProducto, detalleProducto } from '../lib/producto';
-import { fotoProducto, siFalla } from '../lib/foto-producto';
+import { fotoProducto, siFalla, esOrientativa } from '../lib/foto-producto';
 import { cargarCatalogoDiseno, listarDisenos, guardarDiseno, pedirDiseno } from '../lib/disenos';
 import {
   PREGUNTAS, PROPUESTAS, ZONAS, ESTILOS, SUELOS, MAX_FOTOS, nombreConjunto, validarRespuestas, resumirRespuestas, superficie,
@@ -114,7 +114,7 @@ function VerProducto({ producto: x, onCerrar }) {
         <h2 style={{ margin: '14px 0 2px' }}>{nombreProducto(x)}</h2>
         <p className="ayuda" style={{ marginTop: 0 }}>{[detalleProducto(x), x.largo_cm && x.ancho_cm ? `${x.largo_cm} × ${x.ancho_cm} × ${x.alto_cm} cm` : null, euros(x.precio_venta)].filter(Boolean).join(' · ')}</p>
         {x.descripcion && <p className="ayuda">{x.descripcion}</p>}
-        {!x.imagen_url && <p className="ayuda" style={{ fontSize: 13 }}>Es un dibujo: la foto está pendiente.</p>}
+        {(!x.imagen_url || esOrientativa(x)) && <p className="ayuda" style={{ fontSize: 13 }}>{x.imagen_url ? 'Foto orientativa.' : 'Es un dibujo: la foto está pendiente.'}</p>}
         <button className="principal" style={{ marginTop: 16 }} onClick={onCerrar}>Volver al diseño</button>
       </div>
     </div>

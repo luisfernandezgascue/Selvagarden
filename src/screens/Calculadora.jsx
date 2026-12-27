@@ -135,13 +135,17 @@ export default function Calculadora({ onBack }) {
     }
 
     try {
-      await fetch('/api/send-presupuesto', {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/send-presupuesto', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
         body: JSON.stringify({ presupuesto_id: presupuesto.id, ...payload }),
       });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'El email no ha salido');
     } catch (e) {
-      console.warn('[Calculadora] send-presupuesto fetch failed:', e.message);
+      setSendStatus('error');
+      setSendMsg(`⚠️ Guardado, pero no enviado: ${e.message}`);
+      return;
     }
 
     setSendStatus('ok');

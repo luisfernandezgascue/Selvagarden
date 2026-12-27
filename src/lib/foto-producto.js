@@ -20,6 +20,8 @@ export function dibujoProducto(p) {
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#EEF1EA"/>${d}</svg>`)}`;
 }
 
+/** Foto de banco libre: enseña el tipo de planta o material, no la unidad exacta que se vende. */
+export const esOrientativa = (p) => /^https:\/\/images\.pexels\.com\//.test(p?.imagen_url || '');
 export const fotoProducto = (p) => p?.imagen_url || dibujoProducto(p);
 /** Para onError: si la foto no carga, el dibujo. */
 export const siFalla = (p) => (e) => { e.target.onerror = null; e.target.src = dibujoProducto(p); };

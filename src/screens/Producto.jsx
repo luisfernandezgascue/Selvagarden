@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fotoProducto, siFalla } from '../lib/foto-producto';
+import { fotoProducto, siFalla, esOrientativa } from '../lib/foto-producto';
 import { Phone, CartButton, CartBar, HeartButton, ShareButton } from '../components';
 import { euros } from '../lib/precio';
 import { MAX_UNIDADES } from '../lib/carrito';
@@ -101,6 +101,7 @@ export default function Producto({ product: productProp, onBack, onProduct }) {
         {/* Hero image */}
         <div style={{ position: 'relative', height: 430, background: '#EDEBE3' }}>
           <img src={images[galleryIdx]} alt={product.nombre} onError={siFalla(product)} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/>
+          {esOrientativa(product) && <span style={{ position: 'absolute', right: 12, bottom: 40, padding: '4px 10px', borderRadius: 99, background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 12 }}>Foto orientativa</span>}
           {images.length > 1 && (
             <div style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
               {images.map((_, i) => (

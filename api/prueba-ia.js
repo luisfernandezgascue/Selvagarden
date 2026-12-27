@@ -1,23 +1,26 @@
-// TEMPORAL: prueba el diseño con la IA real y el catálogo de ejemplo. No fusionar en main.
-import catalogo from './_lib/catalogo-prueba.js';
-import fotos from './_lib/fotos-prueba.js';
-import { pedirDiseno } from './disenar.js';
-import { validarRespuestas, calcular, avisos } from '../src/lib/diseno.js';
+// TEMPORAL: el diagnóstico real con fotos públicas fijas. No toca la base de datos. No fusionar en main.
+import sharp from 'sharp';
+import { OPC } from './diagnose.js';
+import { preguntar } from './_lib/ia-foto.js';
 export const config = { maxDuration: 60 };
-const abuela = { espacio: 'terraza', lugar: { municipio: 'Zaragoza', invierno: 'alguna' }, medidas: { largo: 6, fondo: 3 }, base: ['macetas'], uso: ['comer', 'huerto'], sol: { mira: 'este', sombra: 'nada' }, convive: ['nadie'], tiempo: 'normal', agua: 'si', presupuesto: '400', notas: '' };
+const W = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
 const CASOS = {
-  abuela,
-  foto: abuela,
-  gato: { ...abuela, convive: ['gato'], presupuesto: '150', tiempo: 'poco' },
-  jardin: { ...abuela, espacio: 'jardin', lugar: { municipio: 'Pamplona', invierno: 'hiela' }, medidas: { largo: 10, fondo: 8 }, base: ['cesped_natural', 'grava', 'macetas'], uso: ['jugar', 'mirar'], sol: { mira: 'sur', sombra: 'algo' }, convive: ['ninos'], presupuesto: 'libre' },
-  balcon: { ...abuela, espacio: 'balcon', medidas: { largo: 3, fondo: 1.2 }, base: ['cesped_artificial', 'vertical'], uso: ['mirar', 'intimidad'], sol: { mira: 'norte', sombra: 'nada' }, presupuesto: '400' },
+  potos: 'https://www.guide-to-houseplants.com/images/golden-pothos.jpg',
+  geranio: 'https://images.pexels.com/photos/39625276/pexels-photo-39625276.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  oidio: `${W}Powdery_mildew.JPG?width=1200`,
+  cochinilla: `${W}Mealybugs_of_flower_stem,_Yogyakarta,_2014-10-31.jpg?width=1200`,
+  clorosis: `${W}Chlorosis.jpg?width=1200`,
+  mustia: `${W}Wilted_plant.jpg?width=1200`,
+  noplanta: `${W}Cat03.jpg?width=1200`,
 };
 export default async function handler(req, res) {
   if (process.env.VERCEL_ENV === 'production') return res.status(404).end();
+  const url = CASOS[req.query.caso]; if (!url) return res.status(404).json({ casos: Object.keys(CASOS) });
   const t = Date.now();
   try {
-    const r = validarRespuestas(CASOS[req.query.caso]);
-    const x = await pedirDiseno(r, req.query.caso === 'foto' ? fotos : [], catalogo, process.env.ANTHROPIC_API_KEY);
-    res.status(200).json({ ms: Date.now() - t, r, x, cuentas: x.propuestas.map((p) => { const c = calcular(p, catalogo.productos, catalogo.especies); return { tipo: p.tipo, total: c.total, macetas: c.macetas, peso: c.peso, faltan: c.faltan, aparte: c.aparte, avisos: avisos(p, r, c) }; }) });
+    const r = await fetch(url, { headers: { 'User-Agent': 'SelvaGardenPrueba/1.0' } }); if (!r.ok) throw new Error(`foto ${r.status}`);
+    const foto = (await sharp(Buffer.from(await r.arrayBuffer())).resize(1200, 1200, { fit: 'inside', withoutEnlargement: true }).jpeg().toBuffer()).toString('base64');
+    const x = await preguntar({ system: OPC.system, pregunta: OPC.pregunta, foto, tipo: 'image/jpeg' });
+    res.status(200).json({ ms: Date.now() - t, coste: x.coste, crudo: x.texto.split('\n').slice(-1)[0], ...OPC.leer(x.texto) });
   } catch (e) { res.status(200).json({ ms: Date.now() - t, error: e.message }); }
 }

@@ -7,6 +7,7 @@ import { compartirProducto } from './lib/compartir';
 
 
 export function TabBar({ active = 'home', onChange = () => {} }) {
+  const { pendientes = 0 } = useCustomer() || {};
   const Tab = ({ id, icon, label }) => (
     <button className={`tab-btn ${active === id ? 'active' : ''}`} onClick={() => onChange(id)}>
       <div className="tab-icon-wrap">{icon}</div>
@@ -17,11 +18,11 @@ export function TabBar({ active = 'home', onChange = () => {} }) {
     <div className="tab-bar">
       <Tab id="home" icon={<Icon.Home size={22}/>} label="Inicio"/>
       <Tab id="shop" icon={<Icon.Shop size={22}/>} label="Tienda"/>
-      <button className="tab-btn center" onClick={() => onChange('selva')}>
-        <div className="tab-center-circle">
-          <img src="/brand/SelvaGarden_pictograma_oscuro_512.png" alt="Mi Selva" style={{ width: '32px', height: '32px', objectFit: 'contain' }}/>
+      <button className="tab-btn center" onClick={() => onChange('selva')} aria-label={pendientes ? `Mi Selva, ${pendientes} ${pendientes === 1 ? 'planta te necesita' : 'plantas te necesitan'}` : undefined}>
+        <div className="tab-center-circle">{pendientes > 0 && <span className="punto-aviso" aria-hidden="true"/>}
+          <img src="/brand/hoja-clara.svg" alt="" style={{ height: 31, width: 'auto', display: 'block' }}/>
         </div>
-        <span className="tab-lbl" style={{ marginTop: 4, fontWeight: active === 'selva' ? 600 : 500, color: active === 'selva' ? '#2D5A3D' : '#888' }}>Mi Selva</span>
+        <span className="tab-lbl" style={{ marginTop: 1, fontWeight: active === 'selva' ? 600 : 500, color: active === 'selva' ? '#2D5A3D' : '#666' }}>Mi Selva</span>
       </button>
       <Tab id="card" icon={<Icon.Card size={22}/>} label="Mi Tarjeta"/>
       <Tab id="me" icon={<Icon.User size={22}/>} label="Yo"/>

@@ -5,6 +5,7 @@
 // 4. comprobar: Claude cuenta lo que ha salido y lo compara con la lista.
 import sharp from 'sharp';
 import { TAMANOS, elegirMaceta, luces, superficie } from '../../src/lib/diseno.js';
+import { esOrientativa } from '../../src/lib/foto-producto.js';
 import { coste } from './gasto.js';
 
 const MODELO = process.env.CLAUDE_VISION_MODEL || 'claude-sonnet-5-6';
@@ -29,7 +30,7 @@ export function inventario(p, { especies, productos }) {
     const ancho = m?.largo_cm || m?.diametro_cm || TAMANOS[c.tamano].cm; const cuadrada = !!m?.largo_cm || m?.estilo === 'metal';
     const base = {
       grupo: i + 1, zona: c.zona, tierra: c.tamano === 'tierra', cuadrada, ancho: c.tamano === 'tierra' ? 150 : ancho, fondo: m?.ancho_cm || ancho, alto: c.tamano === 'tierra' ? 6 : m?.alto_cm || Math.round(ancho * 0.9),
-      color: m?.tono || COLOR[m?.color] || COLOR[m?.estilo] || '#EFEDE8', foto: m?.imagen_url || null, sku: m?.sku || null, aspecto: c.tamano === 'tierra' ? 'planting bed directly in the ground, with mulch' : m?.visual || ASPECTO[m?.estilo] || 'plain round pot', luz: conLuz && !!m?.admite_luz,
+      color: m?.tono || COLOR[m?.color] || COLOR[m?.estilo] || '#EFEDE8', foto: esOrientativa(m) ? null : m?.imagen_url || null, sku: m?.sku || null, aspecto: c.tamano === 'tierra' ? 'planting bed directly in the ground, with mulch' : m?.visual || ASPECTO[m?.estilo] || 'plain round pot', luz: conLuz && !!m?.admite_luz,
       plantas: c.plantas.map((x) => { const e = especies.find((y) => y.slug === x.especie); return { slug: x.especie, n: x.unidades, nombre: e ? `${e.botanico}` : x.especie, alto: ALTO_PLANTA[e?.tamano || 1], color: FLOR[x.especie] || '#5C8A4A' }; }),
     };
     return Array.from({ length: c.repeticiones }, (_, k) => ({ ...base, id: `${i + 1}${String.fromCharCode(97 + k)}` }));

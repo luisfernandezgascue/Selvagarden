@@ -62,19 +62,19 @@ function ErrorMsg({ msg }) {
 export function OnboardWelcome({ onNext, onLogin }) {
   return (
     <Phone>
-      <div style={{ position: 'absolute', inset: 0, zIndex: 1, minHeight: '100dvh' }}>
+      <div style={{ position: 'absolute', inset: 0, zIndex: 1, minHeight: 'var(--alto)' }}>
         <img
           src="https://images.pexels.com/photos/1407305/pexels-photo-1407305.jpeg?auto=compress&cs=tinysrgb&w=800"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', minHeight: '100dvh' }} alt="Plantas"/>
+          style={{ width: '100%', height: '100%', objectFit: 'cover', minHeight: 'var(--alto)' }} alt="Plantas"/>
         <div style={{
           position: 'absolute', inset: 0,
           background: 'linear-gradient(180deg, rgba(10,30,18,0.35) 0%, rgba(10,30,18,0.2) 35%, rgba(10,30,18,0.85) 75%, rgba(10,30,18,0.95) 100%)'
         }}/>
       </div>
-      <div style={{ position: 'relative', zIndex: 2, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px 28px max(40px, env(safe-area-inset-bottom))', color: '#fff', minHeight: '100dvh' }}>
+      <div style={{ position: 'relative', zIndex: 2, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px 28px max(40px, env(safe-area-inset-bottom))', color: '#fff', minHeight: 'var(--alto)' }}>
         <div style={{ marginTop: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '60px', paddingBottom: '20px' }}>
-            <img src="/brand/SelvaGarden_apilado_claro_512.png" alt="Selva Garden" style={{ height: '120px', width: 'auto', display: 'block', filter: 'brightness(0) invert(1)' }}/>
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 'clamp(4px, calc(10dvh - 50px), 40px)', paddingBottom: '20px' }}>
+            <img src="/brand/logo-apilado.png" alt="Selva Garden" className="onboarding-logo" style={{ filter: 'brightness(0) invert(1)' }}/>
           </div>
         </div>
 
@@ -86,7 +86,7 @@ export function OnboardWelcome({ onNext, onLogin }) {
               <span style={{ fontStyle: 'italic', fontWeight: 400 }}>Selva</span> Garden
             </h1>
             <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5, maxWidth: 280 }}>
-              Cultiva lo que amas. Plantas, flores y materos curados con criterio editorial.
+              Cultiva lo que amas. Plantas, flores y macetas elegidas con criterio.
             </p>
           </div>
 
@@ -328,7 +328,7 @@ export function OnboardCardReady({ onNext, customer }) {
     <Phone>
       <div className="scroll" style={{ padding: '10px 24px 30px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ marginTop: 14, marginBottom: 18 }}>
-          <img src="/brand/SelvaGarden_horizontal_claro.svg?v=4" alt="Selva Garden" className="header-logo" style={{ height: '72px', width: 'auto', display: 'block', flexShrink: 0 }}/>
+          <img src="/brand/logo-horizontal.png" alt="Selva Garden" className="header-logo"/>
         </div>
 
         <div style={{
