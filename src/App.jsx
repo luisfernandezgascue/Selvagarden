@@ -63,6 +63,7 @@ function AppInner() {
   const [toque, setToque] = useState(0); // cada aviso tocado vuelve a cargar Mi Selva
   const [destino, setDestino] = useState(null); // a qué parte de Mi Selva se entra directamente
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [encima, setEncima] = useState(null); // producto abierto desde Mi Selva: va por encima, para no perder el diagnóstico
   const [volverAFavoritos, setVolverAFavoritos] = useState(false);
   const { customer, setCustomer, cartOpen, setCartOpen, favOpen, setFavOpen } = useCustomer();
 
@@ -97,7 +98,7 @@ function AppInner() {
 
   // Aviso tocado con la app ya abierta.
   useEffect(() => {
-    const oir = (e) => { if (e.data?.ir !== 'selva') return; setView((v) => (v.startsWith('onboard') ? v : 'main')); setTab('selva'); setDestino(null); setCartOpen(false); setFavOpen(false); setToque((n) => n + 1); };
+    const oir = (e) => { if (e.data?.ir !== 'selva') return; setView((v) => (v.startsWith('onboard') ? v : 'main')); setTab('selva'); setDestino(null); setEncima(null); setCartOpen(false); setFavOpen(false); setToque((n) => n + 1); };
     navigator.serviceWorker?.addEventListener('message', oir);
     return () => navigator.serviceWorker?.removeEventListener('message', oir);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -135,7 +136,7 @@ function AppInner() {
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
-    if (tab === 'selva') content = <MiSelva key={toque} onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
+    if (tab === 'selva') content = <MiSelva key={toque} onTab={goTab} destino={destino} verProducto={setEncima} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
     if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')} onAvisos={() => setView('avisos')}/>;
   }
@@ -143,6 +144,7 @@ function AppInner() {
   return (
     <>
       <div className="app-shell">{content}</div>
+      {encima && view === 'main' && tab === 'selva' && <div className="app-shell capa-carrito"><Producto product={encima} onBack={() => setEncima(null)} onProduct={setEncima}/></div>}
       {favOpen && <div className="app-shell capa-carrito"><Favoritos
         onClose={() => setFavOpen(false)}
         onProduct={(p) => { setFavOpen(false); setVolverAFavoritos(true); goProduct(p); }}
