@@ -7,6 +7,7 @@ import { puedeAvisos } from '../lib/avisos';
 import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { fetchOrders } from '../lib/db';
 import { isAdmin as checkAdmin } from '../lib/admin';
+import { TIENDA_ONLINE } from '../lib/contacto';
 import { supabase } from '../lib/supabase';
 import { resumirSincronizacion } from '../lib/sincronizacion';
 
@@ -34,6 +35,21 @@ function MenuRow({ icon, text, sub, onClick }) {
 
 // En la base de datos, un pedido devuelto entero queda como «cancelado».
 const textoEstado = (o) => (!(o.devuelto > 0) ? o.estado : o.estado === 'cancelado' ? 'devuelto' : `devueltos ${euros(o.devuelto)}`);
+
+/** La historia de la marca. Texto aprobado: claude/Historia_Marca_Selva.md, apartado A4. No añadir datos. */
+function Historia() {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <section aria-label="Nuestra historia" style={{ margin: '22px 14px 0', padding: '20px 20px 12px', background: '#fff', border: '1px solid var(--c-line)', borderRadius: 16 }}>
+      <h2 className="h-serif" style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.15, marginBottom: 8 }}>El nombre ya estaba en el apellido</h2>
+      {!abierta && <p style={{ fontSize: 15, lineHeight: 1.5, color: 'var(--c-gray)' }}><em>Silva</em>, en latín, es bosque. Selva Garden lleva el apellido de una familia que lleva tres generaciones entre plantas.</p>}
+      {abierta && <p style={{ fontSize: 15, lineHeight: 1.55, color: 'var(--c-gray)' }}><em>Silva</em>, en latín, quiere decir bosque. De ahí viene «selva» y de ahí viene Da Silva, el apellido de Gaby, cofundadora de Selva Garden. Su familia viene de Madeira, una isla donde la tierra se ha trabajado a mano durante generaciones, y ella es la tercera generación de una familia de garden centers. La empresa nace en 2026; el oficio viene de lejos. Plantas elegidas con criterio, flores que dicen lo que quieres decir y alguien que te enseña a cuidarlas, a precio de mercado.</p>}
+      {abierta
+        ? <a href={`${TIENDA_ONLINE}/pages/sobre-nosotros`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--c-green-dark)', fontSize: 15, fontWeight: 600 }}>Leer la historia completa</a>
+        : <button aria-expanded="false" onClick={() => setAbierta(true)} style={{ minHeight: 44, padding: 0, background: 'none', border: 'none', color: 'var(--c-green-dark)', fontSize: 15, fontWeight: 600 }}>Conoce nuestra historia</button>}
+    </section>
+  );
+}
 
 function OrdersModal({ orders, onClose }) {
   return (
@@ -312,6 +328,7 @@ export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
           </>
         )}
 
+        <Historia/>
         <div style={{ padding: '22px 18px 24px', textAlign: 'center' }}>
           <button onClick={signOut} style={{ background: 'none', border: 'none', color: '#B8956A', fontSize: 12, fontWeight: 600 }}>Cerrar sesión</button>
           <p style={{ fontSize: 10, color: '#BBB', marginTop: 14 }}>Selva Garden · v2.5.0</p>
