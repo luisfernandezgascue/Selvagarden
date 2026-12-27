@@ -108,12 +108,24 @@ export function tareasDeHoy({ plantas, zonas = [], especies = [], cp, hoy }) {
     if (planta.estado !== 'bien' && planta.aplazado?.mirada <= hoy) poner('mirada', 2);
     const tierra = proximaTierra(planta, ctx);
     if (tierra <= hoy) poner('tierra', 3 - Math.min(diasEntre(tierra, hoy), 30) / 100);
+    if (planta.estado === 'bien' && planta.ultimo_riego === hoy) continue; // la acaba de regar: hoy no se le pide nada más
     if (planta.estado === 'bien' && mirada <= hoy) poner('mirada', 4);
     if (tocaMaceta(planta, ctx)) poner('maceta', 5); else if (tocaAbono(planta, ctx)) poner('abono', 6);
   }
   // «¿Cómo la ves?» se pregunta de una en una, para no cansar.
   let miradas = 0;
   return tareas.sort((a, b) => a.orden - b.orden || a.planta.nombre.localeCompare(b.planta.nombre, 'es')).filter((t) => t.tipo !== 'mirada' || ++miradas <= 1);
+}
+
+/** Cuántas plantas distintas necesitan algo hoy. */
+export const cuantasNecesitan = (tareas) => new Set(tareas.map((t) => t.planta.id)).size;
+const PIDE = { frio: 'Protégela del frío', sitio: 'Dinos dónde vive', tierra: 'Mira la tierra hoy', mirada: 'Dinos cómo la ves', maceta: 'Mira si pide maceta', abono: 'Le toca abono' };
+/** Lo que pide una planta, en pocas palabras, o null si está tranquila. Es lo que se pinta de naranja. */
+export function loQuePide(planta, ctx, tareas) {
+  const t = tareas.find((x) => x.planta.id === planta.id); const e = estadoDe(planta, ctx);
+  if (e.nivel === 'riesgo') return { texto: e.motivo, hoy: Boolean(t) };
+  if (t) return { texto: PIDE[t.tipo], hoy: true };
+  return e.nivel === 'vigilar' ? { texto: e.motivo, hoy: false } : null;
 }
 
 /** Lo próximo de una planta, para su ficha y para «Todo al día». */
@@ -191,7 +203,8 @@ export function macetaDe(p, etiqueta) {
   const cm = Number(etiqueta?.diametro_cm) || Number(/^P(\d+)$/.exec(p?.talla || '')?.[1]) || 0;
   return !cm ? 'mediana' : cm <= 12 ? 'pequena' : cm <= 24 ? 'mediana' : 'grande';
 }
-/** Las líneas de los pedidos, ya separadas: plantas para apuntar y flores de los últimos 14 días. */
+export const DIAS_FLORES = 14;
+/** Las líneas de los pedidos, ya separadas: plantas para apuntar y flores de las últimas dos semanas. */
 export function repartirPedidos(pedidos, productos, etiquetas, hoy) {
   const plantas = new Map(); const flores = new Map();
   for (const o of pedidos) {
@@ -204,7 +217,7 @@ export function repartirPedidos(pedidos, productos, etiquetas, hoy) {
       if (tipo === 'planta') {
         const compra = `${o.id}:${p.id}`; const ya = plantas.get(compra);
         plantas.set(compra, { compra, product_id: p.id, producto: p, especie: et?.especie || null, unidades: Math.min(999, (ya?.unidades || 0) + n), maceta: macetaDe(p, et), desde: dia });
-      } else if (tipo === 'flor' && diasEntre(dia, hoy) <= 14 && !flores.has(p.id)) flores.set(p.id, { producto: p, dia, dias: diasEntre(dia, hoy) });
+      } else if (tipo === 'flor' && diasEntre(dia, hoy) <= DIAS_FLORES && !flores.has(p.id)) flores.set(p.id, { producto: p, dia, dias: diasEntre(dia, hoy) });
     }
   }
   return { plantas: [...plantas.values()], flores: [...flores.values()] };

@@ -40,6 +40,7 @@ export function CustomerProvider({ children }) {
   const [anadidoEn, setAnadidoEn] = useState(0);    // para el «Añadido» de la barra
   const [favoritos, setFavoritos] = useState([]);   // ids, el más reciente primero
   const [favOpen, setFavOpen] = useState(false);
+  const [pendientes, setPendientes] = useState(0);  // plantas que hoy necesitan algo: el punto naranja
   const [storeMode, setStoreMode] = useState(() => localStorage.getItem('storeMode') === 'true');
 
   useEffect(() => {
@@ -145,6 +146,7 @@ export function CustomerProvider({ children }) {
       addToCart, removeFromCart, updateCartQty,
       checkout, refreshCustomer,
       favoritos, toggleFavorito, favOpen, setFavOpen,
+      pendientes, setPendientes,
       discount, storeMode,
     }}>
       {children}

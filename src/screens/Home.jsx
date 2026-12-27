@@ -7,7 +7,7 @@ import { fetchEvents, fetchFeaturedProduct } from '../lib/db';
 import { isAdmin } from '../lib/admin';
 import { supabase } from '../lib/supabase';
 import { cargarSelva } from '../lib/plantas';
-import { hoyISO, tareasDeHoy } from '../lib/cuidados';
+import { cuantasNecesitan, hoyISO, tareasDeHoy } from '../lib/cuidados';
 
 // TODO: replace with Shopify featured collection API
 const FEATURED_SKUS = [
@@ -20,20 +20,14 @@ const FEATURED_SKUS = [
 
 const NOTIF_SEEN_KEY = 'selva_notif_seen';
 
-function NotifPanel({ events, customer, onClose, onTab }) {
+function NotifPanel({ events, customer, tareas, onClose, onTab }) {
   const consumo = customer?.consumo_anual || 0;
   const prog = levelProgress(consumo);
-  const [tareas, setTareas] = useState(0);
-  useEffect(() => {
-    let vivo = true;
-    if (customer?.id) cargarSelva(customer.id).then((d) => vivo && setTareas(tareasDeHoy({ ...d, cp: customer.codigo_postal, hoy: hoyISO() }).length)).catch(() => {});
-    return () => { vivo = false; };
-  }, [customer?.id, customer?.codigo_postal]);
   const nextEvent = events[0] || null;
   const closeToLevel = prog.next && prog.remaining <= 100;
 
   const items = [];
-  if (tareas > 0) items.push({ icon: '🌿', text: tareas === 1 ? 'Una de tus plantas te necesita' : 'Tus plantas te necesitan', sub: 'Toca para ver qué toca hoy', color: '#E8F0EA', onClick: () => onTab?.('selva') });
+  if (tareas > 0) items.push({ icon: '🌿', text: tareas === 1 ? 'Una de tus plantas te necesita' : `${tareas} plantas te necesitan`, sub: 'Toca para ver qué toca hoy', color: '#FDEEDD', onClick: () => onTab?.('selva') });
   if (nextEvent) {
     const fecha = new Date(nextEvent.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
     items.push({ icon: '🌿', text: nextEvent.titulo, sub: `Evento · ${fecha}`, color: '#F5EDD8' });
@@ -43,7 +37,7 @@ function NotifPanel({ events, customer, onClose, onTab }) {
   }
 
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.3)' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, minHeight: 'var(--alto)', zIndex: 50, background: 'rgba(0,0,0,0.3)' }}>
       <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 0, left: 0, right: 0, background: '#F5F0E8', borderRadius: '0 0 20px 20px', boxShadow: '0 8px 32px rgba(0,0,0,0.18)', padding: '16px 18px 20px', animation: 'slideDown 0.2s ease' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <p style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600 }}>Notificaciones</p>
@@ -116,7 +110,7 @@ function EventModal({ event, onClose }) {
   if (!event) return null;
   const fecha = event.fecha ? new Date(event.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, minHeight: 'var(--alto)', background: 'rgba(0,0,0,0.55)', zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#F5F0E8', borderRadius: '20px 20px 0 0', padding: '24px 22px 36px', width: '100%', maxWidth: 430 }}>
         <div style={{ width: 36, height: 4, borderRadius: 99, background: '#D0D0D0', margin: '0 auto 20px' }}/>
         <p style={{ fontSize: 10, color: '#B8956A', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 8 }}>Evento</p>
@@ -139,7 +133,12 @@ function EventModal({ event, onClose }) {
 }
 
 export default function Home({ onTab, onProduct }) {
-  const { customer, storeMode } = useCustomer();
+  const { customer, storeMode, pendientes, setPendientes } = useCustomer();
+  useEffect(() => {
+    let vivo = true;
+    if (customer?.id) cargarSelva(customer.id).then((d) => vivo && setPendientes(cuantasNecesitan(tareasDeHoy({ ...d, cp: customer.codigo_postal, hoy: hoyISO() })))).catch(() => {});
+    return () => { vivo = false; };
+  }, [customer?.id, customer?.codigo_postal]); // eslint-disable-line react-hooks/exhaustive-deps
   const [events, setEvents] = useState([]);
   const [hero, setHero] = useState(null);
   const [featured, setFeatured] = useState([]);
@@ -187,13 +186,13 @@ export default function Home({ onTab, onProduct }) {
 
   return (
     <Phone>
-      <div style={{ flexShrink: 0, padding: '4px 14px 12px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <img src="/brand/SelvaGarden_horizontal_claro.svg?v=6" alt="Selva Garden" className="header-logo" style={{ height: '72px', width: 'auto', display: 'block', flexShrink: 0, marginLeft: '-20px' }}/>
+      <div style={{ flexShrink: 0, padding: '12px 14px 12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <img src="/brand/logo-horizontal.png" alt="Selva Garden" className="header-logo"/>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={() => onTab?.('shop')} style={iconBtn}><Icon.Search/></button>
-          <button onClick={openNotif} style={{ ...iconBtn, position: 'relative' }}>
+          <button onClick={openNotif} aria-label={pendientes ? `Notificaciones, ${pendientes} ${pendientes === 1 ? 'planta te necesita' : 'plantas te necesitan'}` : 'Notificaciones'} style={{ ...iconBtn, position: 'relative' }}>
             <Icon.Bell/>
-            {!notifSeen && <span style={{ position: 'absolute', top: 6, right: 6, width: 7, height: 7, background: '#B8956A', borderRadius: '50%', border: '1.5px solid #F5F0E8' }}/>}
+            {pendientes > 0 ? <span className="punto-aviso"/> : !notifSeen && <span style={{ position: 'absolute', top: 6, right: 6, width: 7, height: 7, background: '#B8956A', borderRadius: '50%', border: '1.5px solid #F5F0E8' }}/>}
           </button>
           <CartButton/>
         </div>
@@ -389,7 +388,7 @@ export default function Home({ onTab, onProduct }) {
       <TabBar active="home" onChange={onTab}/>
 
       {selectedEvent && <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)}/>}
-      {notifOpen && <NotifPanel events={events} customer={customer} onClose={() => setNotifOpen(false)} onTab={onTab}/>}
+      {notifOpen && <NotifPanel events={events} customer={customer} tareas={pendientes} onClose={() => setNotifOpen(false)} onTab={onTab}/>}
     </Phone>
   );
 }

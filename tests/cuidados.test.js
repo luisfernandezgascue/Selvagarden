@@ -49,6 +49,11 @@ test('hoy: primero el frío y saber dónde vive; «¿cómo la ves?», de una en 
   assert.deepEqual(tareasDeHoy({ plantas: [protegida], zonas: [TERRAZA], especies, cp: '31001', hoy: HOY }), []);
 });
 
+test('si la acaba de regar, hoy no se le pide nada más; mañana sí', () => {
+  const p = planta({ ultimo_riego: HOY }); const de = (hoy) => tareasDeHoy({ plantas: [p], zonas: [SALON], especies, cp: '31001', hoy }).map((t) => t.tipo);
+  assert.deepEqual(de(HOY), []); assert.deepEqual(de('2026-12-27'), ['mirada']);
+});
+
 test('dejar el frío para más tarde no quita el aviso de riesgo', () => {
   const p = planta({ especie: 'buganvilla', zona_id: 'z2', ultimo_riego: HOY, ultima_mirada: HOY }); const ctx = { zona: TERRAZA, especie: BUGANVILLA, cp: '31001', hoy: HOY };
   const luego = { ...p, ...responder(p, 'luego', { hoy: HOY, motivo: 'frio' }).cambios }; assert.equal(luego.aplazado.frio, '2026-12-29'); assert.equal(estadoDe(luego, ctx).nivel, 'riesgo');
@@ -62,7 +67,7 @@ test('una planta comprada hace meses no se convierte en una lista de reproches',
 });
 
 test('el abono y la maceta, solo en su época y con la planta sana', () => {
-  const tipos = (p, hoy, zonas = [SALON]) => tareasDeHoy({ plantas: [planta({ ultimo_riego: hoy, ultima_mirada: hoy, ...p })], zonas, especies, cp: '31001', hoy }).map((t) => t.tipo);
+  const tipos = (p, hoy, zonas = [SALON]) => tareasDeHoy({ plantas: [planta({ ultimo_riego: sumar(hoy, -1), ultima_mirada: hoy, ...p })], zonas, especies, cp: '31001', hoy }).map((t) => t.tipo);
   assert.deepEqual(tipos({}, HOY), []); assert.deepEqual(tipos({}, '2027-06-10'), ['abono']); assert.deepEqual(tipos({ estado: 'vigilar' }, '2027-06-10'), []); assert.deepEqual(tipos({ ultima_maceta: '2027-05-20' }, '2027-06-10'), []);
   assert.deepEqual(tipos({ desde: '2024-01-01' }, '2027-04-10'), ['maceta']); assert.deepEqual(tipos({ desde: '2024-01-01' }, HOY), []); assert.deepEqual(tipos({ desde: '2024-01-01', aplazado: { maceta: '2028-03-01', abono: '2028-01-01' } }, '2027-04-10'), []);
   assert.deepEqual(tipos({ especie: 'pensamiento', zona_id: 'z2', desde: '2026-10-01' }, HOY, [TERRAZA]), ['abono']); // su época pasa por fin de año

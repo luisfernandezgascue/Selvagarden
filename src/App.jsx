@@ -16,10 +16,14 @@ import Favoritos from './screens/Favoritos';
 import Disena from './screens/Disena';
 import Jardines from './screens/Jardines';
 import FotosIA from './screens/FotosIA';
+import Avisos from './screens/Avisos';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
 
 guardarProductoPendiente();
+// Si se abre tocando un aviso, se entra directamente en Mi Selva.
+const DESDE_AVISO = new URLSearchParams(window.location.search).get('ir') === 'selva';
+if (DESDE_AVISO) window.history.replaceState(null, '', '/');
 
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -27,7 +31,7 @@ class ErrorBoundary extends Component {
   componentDidCatch(e, i) { console.error('[ErrorBoundary]', e, i); }
   render() {
     if (this.state.error) return (
-      <div style={{ minHeight:'100dvh', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'#F5F0E8', padding:32, textAlign:'center' }}>
+      <div style={{ minHeight:'var(--alto)', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', background:'#F5F0E8', padding:32, textAlign:'center' }}>
         <p style={{ fontFamily:'serif', fontSize:22, color:'#2D5A3D', marginBottom:12 }}>Selva Garden</p>
         <p style={{ fontSize:14, color:'#888', marginBottom:20 }}>Algo salió mal. Por favor recarga la página.</p>
         <button onClick={() => window.location.reload()} style={{ background:'#2D5A3D', color:'#fff', border:'none', borderRadius:22, padding:'12px 24px', fontSize:14, cursor:'pointer' }}>Recargar</button>
@@ -43,10 +47,10 @@ class ErrorBoundary extends Component {
 
 function LoadingScreen() {
   return (
-    <div style={{ minHeight:'100dvh', display:'flex', alignItems:'center', justifyContent:'center', background:'#F5F0E8' }}>
+    <div style={{ minHeight:'var(--alto)', display:'flex', alignItems:'center', justifyContent:'center', background:'#F5F0E8' }}>
       <div style={{ textAlign:'center' }}>
         <div style={{ width:48, height:48, borderRadius:'50%', border:'3px solid #E8F0EA', borderTopColor:'#2D5A3D', animation:'spinSlow 0.8s linear infinite', margin:'0 auto 16px' }}/>
-        <img src="/brand/SelvaGarden_horizontal_claro.svg?v=4" alt="Selva Garden" className="loading-logo"/>
+        <img src="/brand/logo-horizontal.png" alt="Selva Garden" className="loading-logo"/>
       </div>
     </div>
   );
@@ -55,7 +59,8 @@ function LoadingScreen() {
 function AppInner() {
   const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState('onboard1');
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(DESDE_AVISO ? 'selva' : 'home');
+  const [toque, setToque] = useState(0); // cada aviso tocado vuelve a cargar Mi Selva
   const [destino, setDestino] = useState(null); // a qué parte de Mi Selva se entra directamente
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [volverAFavoritos, setVolverAFavoritos] = useState(false);
@@ -90,6 +95,13 @@ function AppInner() {
     }
   }
 
+  // Aviso tocado con la app ya abierta.
+  useEffect(() => {
+    const oir = (e) => { if (e.data?.ir !== 'selva') return; setView((v) => (v.startsWith('onboard') ? v : 'main')); setTab('selva'); setDestino(null); setCartOpen(false); setFavOpen(false); setToque((n) => n + 1); };
+    navigator.serviceWorker?.addEventListener('message', oir);
+    return () => navigator.serviceWorker?.removeEventListener('message', oir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Producto abierto desde un enlace compartido, una vez dentro de la app.
   useEffect(() => {
     if (view !== 'main' || !customer?.id) return;
@@ -118,13 +130,14 @@ function AppInner() {
   else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
   else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
   else if (view === 'fotos-ia')      content = <FotosIA onClose={() => goTab('me')}/>;
+  else if (view === 'avisos')        content = <Avisos onClose={() => goTab('me')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
     if (tab === 'home')  content = <Home  onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
-    if (tab === 'selva') content = <MiSelva onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
+    if (tab === 'selva') content = <MiSelva key={toque} onTab={goTab} destino={destino} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
-    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')}/>;
+    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')} onAvisos={() => setView('avisos')}/>;
   }
 
   return (

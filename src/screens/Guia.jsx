@@ -49,7 +49,7 @@ export function Guia({ s, planta, listo }) {
   async function resolver(o) {
     setOp(o); setDicho(''); setFallo('');
     if (!planta || o.leve) return;
-    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho(`Apuntado en su ficha. Te preguntamos cómo sigue ${cuando(sumar(s.hoy, 7), s.hoy)}.`); } catch { setFallo('No se ha podido apuntar en su ficha.'); }
+    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho(`Apuntado en su ficha. Mira cómo sigue ${cuando(sumar(s.hoy, 7), s.hoy)}.`); } catch { setFallo('No se ha podido apuntar en su ficha.'); }
   }
   async function regada() { try { await s.responder(planta, 'riego', {}); setDicho('Regada. Apuntado en su ficha.'); setOp({ ...op, regada: false }); } catch { setFallo(NO_GUARDADO); } }
   const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Mi planta${planta ? ` (${planta.nombre})` : ''}: ${sin?.texto || 'no sé qué le pasa'}. ¿Me ayudáis?`);

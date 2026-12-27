@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { nombreProducto } from '../lib/producto';
-import { buscarEspecies, cuando, cpValido, provinciaDe, sumar } from '../lib/cuidados';
+import { DIAS_FLORES, buscarEspecies, cuando, cuantasNecesitan, cpValido, provinciaDe, sumar } from '../lib/cuidados';
 import { historia } from '../lib/plantas';
 import { NO_GUARDADO } from '../lib/useSelva';
+import { useCustomer } from '../context/CustomerContext';
+import { puedeAvisos } from '../lib/avisos';
+import { useAvisos } from './Avisos';
 
 const LUZ = { sol: 'Le da el sol', media: 'Mucha luz, sin sol directo', sombra: 'Poca luz' };
 const guardado = { leer: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, poner: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado */ } } };
@@ -26,7 +29,7 @@ const PREGUNTAS = {
 };
 const POR_DIA = 3;
 
-export function Hoy({ s, ir }) {
+export function Hoy({ s, ir, children }) {
   const [hecho, setHecho] = useState(null); const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState('');
   const [cuenta, setCuenta] = useState(() => { const g = guardado.leer('selva_hoy'); return g?.dia === s.hoy ? g.n : 0; });
   const [seguir, setSeguir] = useState(false);
@@ -45,16 +48,16 @@ export function Hoy({ s, ir }) {
     const { planta } = t; const n = planta.nombre; const mirar = (p) => s.proximo(p).texto.replace('Mirar la tierra', 'Volvemos a mirar');
     if (que === 'maceta_si') return ir('maceta', { plantaId: planta.id });
     if (['bien', 'regular', 'mal'].includes(que)) {
-      await hacer('mirada', planta, { respuesta: que }, () => `${n}: ${que === 'bien' ? 'va bien. Nos alegramos.' : `apuntado. Te preguntamos otra vez ${cuando(sumar(s.hoy, 7), s.hoy)}.`}`);
+      await hacer('mirada', planta, { respuesta: que }, () => `${n}: ${que === 'bien' ? 'va bien. Nos alegramos.' : `apuntado. Vuelve a mirarla ${cuando(sumar(s.hoy, 7), s.hoy)}.`}`);
       if (que !== 'bien') ir('guia', { plantaId: planta.id }); return;
     }
-    if (que === 'luego') return hacer('luego', planta, { motivo: t.tipo }, () => `${n}: te lo recordamos ${t.tipo === 'frio' ? 'en tres días' : 'en dos semanas'}.`);
+    if (que === 'luego') return hacer('luego', planta, { motivo: t.tipo }, () => `${n}: volverá a salir aquí ${t.tipo === 'frio' ? 'en tres días' : 'en dos semanas'}.`);
     return hacer(que, planta, {}, (p) => ({ riego: `${n}: regada. ${mirar(p)}.`, humeda: `${n}: mejor esperar. ${mirar(p)}.`, abono: `${n}: abonada.`, frio: `${n}: protegida.`, maceta_no: `${n}: no le hace falta. No compres nada.` })[que]);
   }
 
   const preparar = s.tareas.filter((t) => t.tipo === 'sitio'); const resto = s.tareas.filter((t) => t.tipo !== 'sitio');
   const queda = seguir ? resto : resto.slice(0, Math.max(0, POR_DIA - cuenta));
-  const t = preparar[0] || queda[0]; const total = preparar.length || queda.length;
+  const t = preparar[0] || queda[0]; const total = preparar.length || cuantasNecesitan(resto); // el mismo número que sale en «Tus plantas»
   const primera = s.plantas.map((p) => s.proximo(p)).filter((p) => p.tipo === 'tierra' && p.dia > s.hoy).sort((a, b) => a.dia.localeCompare(b.dia))[0];
 
   return (
@@ -65,7 +68,7 @@ export function Hoy({ s, ir }) {
         <div className="mp-tarea" key={t.id}>
           <header>
             <button className="mp-mini" aria-label={`Ver ${t.planta.nombre}`} onClick={() => ir('ficha', { plantaId: t.planta.id })}><Foto s={s} planta={t.planta}/></button>
-            <p><small>{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}</p>
+            <p><small className="hoy">{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}</p>
           </header>
           <h2>{PREGUNTAS[t.tipo].titulo}</h2>
           {(t.texto || PREGUNTAS[t.tipo].ayuda) && <p className="ayuda">{t.texto || PREGUNTAS[t.tipo].ayuda}</p>}
@@ -86,8 +89,24 @@ export function Hoy({ s, ir }) {
       ) : (
         <div className="mp-aldia"><b>Todo al día</b>{primera && <p>{primera.texto}.</p>}</div>
       )}
-      <PideCP s={s}/>
+      {children}
+      <OfreceAvisos s={s} luego={<PideCP s={s}/>}/>
     </section>
+  );
+}
+
+/** Los avisos se ofrecen cuando ya hay algo que avisar, no al abrir la app. Mientras tanto no se pregunta nada más. */
+function OfreceAvisos({ s, luego }) {
+  const { customer } = useCustomer(); const a = useAvisos();
+  const [oculto, setOculto] = useState(() => (guardado.leer('selva_avisos_luego') || '') > s.hoy);
+  if (a.dicho) return <p className="mp-hecho" role="status" style={{ marginTop: 12 }}><span>Avisos encendidos. Sal un momento de la app y verás llegar uno de prueba.</span></p>;
+  if (!puedeAvisos(customer) || oculto || !s.zonas.length || !['apagados', 'instalar'].includes(a.estado)) return luego;
+  return (
+    <div className="mp-cp">
+      <p className="mp-pregunta">¿Te avisamos cuando te necesiten?<small>{a.estado === 'instalar' ? 'En iPhone hace falta tener Selva en la pantalla de inicio: pulsa compartir y elige «Añadir a pantalla de inicio».' : 'Una vez al día como mucho, por la mañana. Sin publicidad.'}</small></p>
+      {a.fallo && <p className="mp-fallo" role="alert">{a.fallo}</p>}
+      <div>{a.estado === 'apagados' && <button className="ancho" disabled={a.ocupado} onClick={a.encender}>{a.ocupado ? 'Un momento…' : 'Sí, avísame'}</button>}<button className="tenue" onClick={() => { guardado.poner('selva_avisos_luego', sumar(s.hoy, 30)); setOculto(true); }}>Ahora no</button></div>
+    </div>
   );
 }
 
@@ -113,20 +132,19 @@ export function PideCP({ s, texto = 'Con tu código postal sabemos cuándo puede
 }
 
 // ─── Tus plantas, por sitios ───
-const PUNTO = { bien: 'bien', vigilar: 'vigilar', riesgo: 'riesgo' };
 export function Lista({ s, ir }) {
   const grupos = [...s.zonas.map((z) => ({ z, plantas: s.plantas.filter((p) => p.zona_id === z.id) })), { z: null, plantas: s.plantas.filter((p) => !p.zona_id) }].filter((g) => g.plantas.length);
   return (
     <section aria-label="Tus plantas">
-      <div className="mp-titulo"><h2>Tus plantas</h2><button onClick={() => ir('anadir')}><Icon.Plus size={16}/> Añadir</button></div>
+      <div className="mp-titulo"><h2>Tus plantas{s.cuantas > 0 && <small>{s.cuantas === 1 ? '1 te necesita' : `${s.cuantas} te necesitan`}</small>}</h2><button onClick={() => ir('anadir')}><Icon.Plus size={16}/> Añadir</button></div>
       {grupos.map(({ z, plantas }) => (
         <div key={z?.id || 'sin'}>
           {z ? <button className="mp-zona" onClick={() => ir('zona', { zonaId: z.id })}>{z.nombre}<small>Cambiar</small></button> : <p className="mp-zona">Falta saber dónde viven</p>}
-          <div className="mp-rejilla">{plantas.map((p) => { const e = s.estado(p); return (
-            <button key={p.id} onClick={() => ir('ficha', { plantaId: p.id })}>
-              <Foto s={s} planta={p}/>
+          <div className="mp-rejilla">{plantas.map((p) => [p, s.pide(p)]).sort(([, a], [, b]) => Boolean(b) - Boolean(a)).map(([p, pide]) => { return (
+            <button key={p.id} className={pide ? 'atencion' : ''} onClick={() => ir('ficha', { plantaId: p.id })}>
+              {pide?.hoy && <em>Hoy</em>}<Foto s={s} planta={p}/>
               <b>{p.nombre}{p.unidades > 1 && ` (${p.unidades})`}</b>
-              <small className={PUNTO[e.nivel]}>{e.nivel === 'bien' ? s.proximo(p).texto : e.motivo}</small>
+              <small>{pide ? pide.texto : s.proximo(p).texto}</small>
             </button>); })}</div>
         </div>
       ))}
@@ -134,13 +152,21 @@ export function Lista({ s, ir }) {
   );
 }
 
+// Se van solas a las dos semanas. «Quitar» se recuerda en este móvil: para tan pocos días no hace falta más.
+const claveFlor = (f) => `${f.producto.id} ${f.dia}`;
 export function Flores({ s }) {
-  if (!s.flores.length) return null;
+  const [fuera, setFuera] = useState(() => guardado.leer('selva_flores_fuera') || []); const [ultima, setUltima] = useState(null);
+  const poner = (lista) => { setFuera(lista); guardado.poner('selva_flores_fuera', lista); };
+  const quitar = (f) => { poner([...fuera.filter((k) => k.slice(-10) >= sumar(s.hoy, -DIAS_FLORES)), claveFlor(f)]); setUltima(f); };
+  const flores = s.flores.filter((f) => !fuera.includes(claveFlor(f)));
+  const dicho = ultima && <p className="mp-hecho" role="status" style={{ marginTop: 10 }}><span>{nombreProducto(ultima.producto)}: fuera de tus flores.</span><button onClick={() => { poner(fuera.filter((k) => k !== claveFlor(ultima))); setUltima(null); }}>Deshacer</button></p>;
+  if (!flores.length) return dicho ? <section aria-label="Tus flores" style={{ marginTop: 28 }}>{dicho}</section> : null;
   return (
     <section aria-label="Tus flores">
-      <div className="mp-titulo"><h2>Tus flores</h2></div>
-      <div className="mp-flores">{s.flores.map((f) => <div key={f.producto.id}><Foto s={s} producto={f.producto}/><span><b>{nombreProducto(f.producto)}</b><small>{f.dias === 0 ? 'Compradas hoy' : f.dias === 1 ? 'Compradas ayer' : `Hace ${f.dias} días`}</small></span></div>)}
-        <p>Cambia el agua cada dos días y corta un poco el tallo. Lejos del sol, del radiador y de la fruta duran más.</p></div>
+      <div className="mp-titulo"><h2>Tus flores</h2></div>{dicho}
+      <div className="mp-flores">{flores.map((f) => <div key={f.producto.id}><Foto s={s} producto={f.producto}/><span><b>{nombreProducto(f.producto)}</b><small>{f.dias === 0 ? 'Compradas hoy' : f.dias === 1 ? 'Compradas ayer' : `Hace ${f.dias} días`}</small></span><button aria-label={`Quitar ${nombreProducto(f.producto)}`} onClick={() => quitar(f)}>Quitar</button></div>)}
+        <p>Cambia el agua cada dos días y corta un poco el tallo. Lejos del sol, del radiador y de la fruta duran más.</p>
+        <p>Se quitan solas a las dos semanas. Si se pasan antes, pulsa «Quitar».</p></div>
     </section>
   );
 }
