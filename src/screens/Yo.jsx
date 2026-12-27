@@ -32,6 +32,9 @@ function MenuRow({ icon, text, sub, onClick }) {
   );
 }
 
+// En la base de datos, un pedido devuelto entero queda como «cancelado».
+const textoEstado = (o) => (!(o.devuelto > 0) ? o.estado : o.estado === 'cancelado' ? 'devuelto' : `devueltos ${euros(o.devuelto)}`);
+
 function OrdersModal({ orders, onClose }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, minHeight: 'var(--alto)', background: 'rgba(0,0,0,0.55)', zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
@@ -46,7 +49,7 @@ function OrdersModal({ orders, onClose }) {
               <div key={order.id} style={{ background: '#fff', borderRadius: 12, padding: '12px 14px', border: '1px solid var(--c-line)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>Pedido #{order.id?.slice(-6)?.toUpperCase()}</span>
-                  <span style={{ fontSize: 11, color: order.estado === 'confirmado' ? '#3D7A55' : '#B8956A', fontWeight: 600 }}>{order.estado}</span>
+                  <span style={{ fontSize: 11, color: order.estado === 'confirmado' ? '#3D7A55' : '#B8956A', fontWeight: 600 }}>{textoEstado(order)}</span>
                 </div>
                 <p style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{new Date(order.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                 <p style={{ fontFamily: 'var(--font-serif)', fontSize: 16, fontWeight: 600, color: '#2D5A3D' }}>{euros(order.total)}</p>

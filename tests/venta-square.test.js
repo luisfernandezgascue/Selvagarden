@@ -11,19 +11,20 @@ const TICKET = { order: { line_items: [
   { name: 'Algo sin código', quantity: '1', base_price_money: { amount: 500 }, total_money: { amount: 500 } },
 ] } };
 
-function mundo({ square = {}, respuesta = { nuevo: true, pedido: 'o1', puntos: 0 }, guardados = new Set() } = {}) {
+function mundo({ square = {}, devuelto = 0, enSquare = 0, respuesta = { nuevo: true, pedido: 'o1', puntos: 0 }, guardados = new Set() } = {}) {
   const m = { rpc: [], sq: [], guardados };
   m.supabase = {
     from: (tabla) => ({ select: () => ({
-      eq: (_, v) => ({ maybeSingle: async () => ({ data: tabla === 'ordenes' && guardados.has(v) ? { id: 'o1' } : null, error: null }) }),
+      eq: (_, v) => ({ maybeSingle: async () => ({ data: tabla === 'ordenes' && guardados.has(v) ? { id: 'o1', devuelto } : null, error: null }) }),
       in: async (_, codigos) => ({ data: codigos.map((sku) => ({ id: `prod-${sku}`, sku })) }),
     }) }),
-    rpc: async (f, a) => { m.rpc.push([f, a]); if (respuesta.error) return respuesta; guardados.add(a.pago); return { data: respuesta, error: null }; },
+    rpc: async (f, a) => { m.rpc.push([f, a]); if (f === 'anotar_devolucion_square') return { data: { cambia: a.total_devuelto !== devuelto, nivel: 'sin_nivel', socio: 'SG-1' }, error: null }; if (respuesta.error) return respuesta; guardados.add(a.pago); return { data: respuesta, error: null }; },
   };
   m.sq = async (metodo, ruta, cuerpo) => {
     m.llamadas = [...(m.llamadas || []), [metodo, ruta, cuerpo]];
     if (square.falla) throw new Error('Square 503');
     if (ruta.startsWith('/orders/')) return TICKET;
+    if (ruta.startsWith('/payments/')) return { payment: { id: 'PAGO1', ...(enSquare ? { refunded_money: { amount: enSquare } } : {}) } };
     if (ruta === '/catalog/batch-retrieve') return { objects: [{ id: 'V1', item_variation_data: { sku: '1-FL-1' } }] };
     return {};
   };
@@ -74,6 +75,24 @@ test('cobros sin terminar, a cero u otros avisos: se ignoran', async () => {
   for (const a of [aviso({ status: 'APPROVED' }), aviso({ total_money: { amount: 0 } }), { type: 'customer.created' }, null]) {
     const m = mundo(); assert.ok((await registrarCobro({ aviso: a, ...m })).omitido); assert.equal(m.rpc.length, 0);
   }
+});
+
+test('devolución: se guarda lo que dice Square en ese momento, no lo que traía el aviso, y se corrige el nivel en la caja', async () => {
+  const m = mundo({ guardados: new Set(['PAGO1']), enSquare: 1350 }); const r = await registrarCobro({ aviso: aviso({ customer_id: 'C1', refunded_money: { amount: 500 } }), ...m });
+  assert.deepEqual(m.rpc, [['anotar_devolucion_square', { pago: 'PAGO1', total_devuelto: 13.5 }]]); assert.equal(r.nuevo, false); assert.equal(r.devolucion, true);
+  assert.deepEqual(m.llamadas.at(-1), ['PUT', '/customers/C1', { note: 'SIN_NIVEL · Sin descuento · SG-1' }]);
+});
+
+test('devolución repetida: no toca la ficha; anulada: vuelve a cero; sin devolución: ni se pregunta', async () => {
+  const igual = mundo({ guardados: new Set(['PAGO1']), devuelto: 5, enSquare: 500 }); assert.equal((await registrarCobro({ aviso: aviso({ customer_id: 'C1', refunded_money: { amount: 500 } }), ...igual })).devolucion, false);
+  assert.ok(!igual.llamadas.some(([metodo]) => metodo === 'PUT'));
+  const anulada = mundo({ guardados: new Set(['PAGO1']), devuelto: 5 }); await registrarCobro({ aviso: aviso(), ...anulada }); assert.equal(anulada.rpc[0][1].total_devuelto, 0);
+  const nada = mundo({ guardados: new Set(['PAGO1']) }); await registrarCobro({ aviso: aviso(), ...nada }); assert.equal(nada.rpc.length, 0); assert.equal(nada.llamadas, undefined);
+});
+
+test('si la devolución llega antes que la venta, se guardan las dos', async () => {
+  const m = mundo({ enSquare: 1350 }); await registrarCobro({ aviso: aviso({ refunded_money: { amount: 1350 } }), ...m });
+  assert.deepEqual(m.rpc.map(([f]) => f), ['registrar_venta_square', 'anotar_devolucion_square']);
 });
 
 test('la función rechaza un aviso con firma falsa y lee el contenido como llega', async () => {
