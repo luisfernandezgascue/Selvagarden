@@ -17,6 +17,6 @@ export function resumirSincronizacion(data) {
   for (const d of p.detalle || []) lineas.push(`· ${d}`);
   if (p.desactivados?.length) lineas.push(`Siguen en caja aunque están desactivados: ${p.desactivados.map((d) => d.nombre).join(', ')}`);
   if (p.solo_en_square) lineas.push(`Solo están en Square: ${p.solo_en_square}`);
-  for (const a of [...(p.avisos || []), ...(data.clientes?.avisos || [])]) lineas.push(`Aviso: ${a}`);
+  for (const a of [...(p.avisos || []), ...(data.clientes?.avisos || []), ...(data.descuentos?.avisos || [])]) lineas.push(`Aviso: ${a}`);
   return { texto: lineas.join('\n'), pendientes };
 }

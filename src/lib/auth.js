@@ -82,13 +82,3 @@ export async function getOrCreateCustomer(user) {
 
   return { customer: newCustomer, isNew: true };
 }
-
-export function nivelInfo(nivel = 'sin_nivel') {
-  const map = {
-    sin_nivel:  { label: 'Sin nivel',  emoji: '',   descuento: 0 },
-    semilla:    { label: 'Semilla',    emoji: '🌱', descuento: 0 },
-    versailles: { label: 'Versailles', emoji: '🥈', descuento: 10 },
-    babilonia:  { label: 'Babilonia',  emoji: '🥇', descuento: 15 },
-  };
-  return map[nivel] || map.sin_nivel;
-}

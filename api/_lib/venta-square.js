@@ -1,8 +1,8 @@
 // De un aviso de cobro de Square a un pedido en Supabase. Sin red propia: recibe los clientes, así se prueba entero.
 import crypto from 'node:crypto';
+import { textoDescuento } from '../../src/lib/niveles.js';
 
 const euros = (m) => (m?.amount || 0) / 100;
-const DESCUENTO = { alhambra: '5% descuento', versailles: '10% descuento', babilonia: '15% descuento' };
 
 /** Square firma la dirección del aviso seguida del contenido tal como lo envió. */
 export function firmaValida({ contenido, firma, url, clave }) {
@@ -75,6 +75,6 @@ async function registrarDevolucion({ pago, supabase, sq }) {
 /** El nivel, a la vista en la ficha del cliente en la caja. */
 async function ponerNota(sq, cliente, { nivel, socio }) {
   if (!cliente || !nivel) return;
-  const note = [nivel.toUpperCase(), DESCUENTO[nivel] || 'Sin descuento', socio].filter(Boolean).join(' · ');
+  const note = [nivel.toUpperCase(), textoDescuento(nivel), socio].filter(Boolean).join(' · ');
   await sq('PUT', `/customers/${cliente}`, { note }).catch((e) => console.error('[pos-webhook] nota del cliente:', e.message));
 }

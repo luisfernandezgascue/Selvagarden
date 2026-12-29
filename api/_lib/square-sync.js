@@ -1,16 +1,12 @@
 // Sincronización Supabase → Square. Con aplicar = false es un simulacro: solo lee.
 import { planificarProductos } from './square-plan.js';
 import { leerCatalogo, claveRepeticion } from './square.js';
+import { NIVELES, textoDescuento } from '../../src/lib/niveles.js';
 
 const TAMANO_LOTE = 200;
 const PAGINA = 1000; // Supabase devuelve como máximo 1.000 filas por consulta
 
-export const DESCUENTOS = [
-  { name: 'Alhambra 5%', percentage: '5.0' },
-  { name: 'Versailles 10%', percentage: '10.0' },
-  { name: 'Babilonia 15%', percentage: '15.0' },
-];
-const TEXTO_NIVEL = { alhambra: '5% descuento', versailles: '10% descuento', babilonia: '15% descuento' };
+export const DESCUENTOS = Object.values(NIVELES).filter((n) => n.descuento > 0).map((n) => ({ nivel: n.label, name: `${n.label} ${n.descuento}%`, percentage: n.descuento.toFixed(1) }));
 
 async function leerTabla(supabase, tabla) {
   const filas = [];
@@ -87,7 +83,7 @@ export async function sincronizarProductos({ supabase, sq, aplicar }) {
 // ── Clientes ─────────────────────────────────────────────────────────────────
 const notaCliente = (c) => [
   (c.nivel_lealtad || 'sin_nivel').toUpperCase(),
-  TEXTO_NIVEL[c.nivel_lealtad] || 'Sin descuento',
+  textoDescuento(c.nivel_lealtad),
   c.numero_socio,
 ].filter(Boolean).join(' · ');
 
@@ -145,16 +141,19 @@ export async function sincronizarClientes({ supabase, sq, aplicar }) {
 }
 
 // ── Descuentos de nivel ──────────────────────────────────────────────────────
+/** Cada nivel tiene un solo descuento en la caja: si cambia el porcentaje, se actualiza el que hay, no se añade otro. */
 export async function sincronizarDescuentos({ sq, aplicar }) {
-  const nombres = new Set((await leerCatalogo(sq, 'DISCOUNT')).map((o) => o.discount_data?.name));
-  const faltan = DESCUENTOS.filter((d) => !nombres.has(d.name));
-  if (aplicar && faltan.length) {
-    const objects = faltan.map((d) => ({
-      type: 'DISCOUNT',
-      id: `#discount_${d.name.replace(/\W+/g, '_').toLowerCase()}`,
-      discount_data: { name: d.name, discount_type: 'FIXED_PERCENTAGE', percentage: d.percentage },
-    }));
-    await sq('POST', '/catalog/batch-upsert', { idempotency_key: claveRepeticion(objects), batches: [{ objects }] });
+  const enCaja = await leerCatalogo(sq, 'DISCOUNT');
+  const r = { total: DESCUENTOS.length, creados: 0, actualizados: 0, iguales: 0, avisos: [] }; const objects = [];
+  for (const { nivel, name, percentage } of DESCUENTOS) {
+    const suyos = enCaja.filter((o) => new RegExp(`^${nivel}( \\d+([.,]\\d+)? ?%)?$`, 'i').test((o.discount_data?.name || '').trim()));
+    const hay = suyos.find((o) => o.discount_data.name === name) || suyos[0];
+    if (suyos.length > 1) r.avisos.push(`Hay ${suyos.length} descuentos de ${nivel} en la caja: deja solo «${name}»`);
+    if (!hay) { r.creados++; objects.push({ type: 'DISCOUNT', id: `#discount_${nivel.toLowerCase()}`, discount_data: { name, discount_type: 'FIXED_PERCENTAGE', percentage } }); continue; }
+    if (hay.discount_data.name === name && Number(hay.discount_data.percentage) === Number(percentage)) { r.iguales++; continue; }
+    r.actualizados++; const { created_at, updated_at, ...resto } = hay; // Square reemplaza el objeto entero: se envía lo que ya tenía
+    objects.push({ ...resto, discount_data: { ...hay.discount_data, name, discount_type: 'FIXED_PERCENTAGE', percentage } });
   }
-  return { total: DESCUENTOS.length, creados: faltan.length, iguales: DESCUENTOS.length - faltan.length, avisos: [] };
+  if (aplicar && objects.length) await sq('POST', '/catalog/batch-upsert', { idempotency_key: claveRepeticion(objects), batches: [{ objects }] });
+  return r;
 }

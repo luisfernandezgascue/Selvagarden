@@ -2,34 +2,11 @@ import { createContext, useContext, useState, useCallback, useEffect } from 'rea
 import { supabase } from '../lib/supabase';
 import { leerFavoritos, cambiarFavorito } from '../lib/favoritos';
 import { anadir, quitar, cambiarUnidades, contar, totalCarrito, guardarCarrito, cargarCarrito, ponerAlDia } from '../lib/carrito';
+import { nivelInfo, levelProgress } from '../lib/niveles';
 
 const CustomerContext = createContext(null);
 
-export function nivelInfo(nivel) {
-  const map = {
-    sin_nivel:  { label: 'Sin nivel',  emoji: '',    descuento: 0,  color: '#888' },
-    alhambra:   { label: 'Alhambra',   emoji: '🥉',  descuento: 5,  color: '#A0785A' },
-    versailles: { label: 'Versailles', emoji: '🥈',  descuento: 10, color: '#8A8A8A' },
-    babilonia:  { label: 'Babilonia',  emoji: '🥇',  descuento: 15, color: '#B8956A' },
-  };
-  return map[nivel] || map.sin_nivel;
-}
-
-export function levelProgress(consumo) {
-  const c = consumo || 0;
-  if (c < 200)  return { pct: c / 200,       current: 'sin_nivel',  next: 'alhambra',   nextAt: 200,  remaining: 200 - c };
-  if (c < 600)  return { pct: (c-200) / 400, current: 'alhambra',   next: 'versailles', nextAt: 600,  remaining: 600 - c };
-  if (c < 1500) return { pct: (c-600) / 900, current: 'versailles', next: 'babilonia',  nextAt: 1500, remaining: 1500 - c };
-  return         { pct: 1,                   current: 'babilonia',  next: null,         nextAt: null, remaining: 0 };
-}
-
-export function calcNivel(consumo) {
-  const c = consumo || 0;
-  if (c >= 1500) return 'babilonia';
-  if (c >= 600)  return 'versailles';
-  if (c >= 200)  return 'alhambra';
-  return 'sin_nivel';
-}
+export { nivelInfo, levelProgress };
 
 export function CustomerProvider({ children }) {
   const [customer, setCustomer] = useState(null);

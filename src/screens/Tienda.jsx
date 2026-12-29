@@ -4,7 +4,7 @@ import { Phone, TabBar, iconBtn, CartButton, CartBar, HeartButton } from '../com
 import { euros } from '../lib/precio';
 import { Icon } from '../icons';
 import { fetchProducts } from '../lib/db';
-import { useCustomer } from '../context/CustomerContext';
+import { useCustomer, nivelInfo } from '../context/CustomerContext';
 import { nombreProducto, subfamiliasDe } from '../lib/producto';
 
 
@@ -51,7 +51,7 @@ function ProductCardLarge({ product, discount, onProduct, onAddToCart }) {
 }
 
 export default function Tienda({ onTab, onProduct }) {
-  const { addToCart, discount, favoritos, setFavOpen } = useCustomer();
+  const { customer, addToCart, discount, favoritos, setFavOpen } = useCustomer();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('todos');
@@ -183,7 +183,7 @@ export default function Tienda({ onTab, onProduct }) {
         {discount > 0 && (
           <div style={{ margin: '12px 14px 0', padding: '10px 14px', background: '#E8F0EA', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon.Sparkle size={14}/>
-            <span style={{ fontSize: 12, color: '#2D5A3D', fontWeight: 600 }}>{discount}% de descuento · nivel {['Alhambra','Versailles','Babilonia'][[5,10,15].indexOf(discount)]}</span>
+            <span style={{ fontSize: 12, color: '#2D5A3D', fontWeight: 600 }}>{discount}% de descuento · nivel {nivelInfo(customer?.nivel_lealtad).label}</span>
           </div>
         )}
 
