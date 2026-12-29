@@ -17,6 +17,12 @@ export const iguales = (plantas, p) => (p ? plantas.filter((q) => q.id !== p.id 
 export function nombreComun(p, especie) { if (!especie) return p.nombre; return [especie.nombre, ...(especie.otros_nombres || [])].some((n) => llano(n) === llano(p.nombre)) ? p.nombre : especie.nombre; }
 /** Todavía se llama como su especie («Potos», «Potos 2»): nadie le ha puesto nombre. */
 export const sinMote = (p, especie) => { const base = nombreComun(p, especie); return llano(p.nombre) === llano(base) || (llano(p.nombre).startsWith(`${llano(base)} `) && /^\d+$/.test(llano(p.nombre).slice(llano(base).length + 1))); };
+/** Al cambiar de especie: «Alocasia del salón» pasa a «Strelitzia del salón»; un mote («Paca») se queda. */
+export function nombreAlCambiar(plantas, p, antes, nuevo) {
+  if (!antes) return p.nombre; const suyo = llano(p.nombre);
+  const base = [antes.nombre, ...(antes.otros_nombres || [])].sort((a, b) => b.length - a.length).find((n) => suyo === llano(n) || /^( |,)/.test(suyo.startsWith(llano(n)) ? suyo.slice(llano(n).length) : '')); if (!base) return p.nombre;
+  const resto = p.nombre.trim().slice(base.length); return nombreLibre(plantas, `${nuevo}${/^ \d+$/.test(resto) ? '' : resto}`, p.id);
+}
 /** Ideas para distinguirla, todas libres y sin repetir. */
 export function ideasDeNombre(plantas, p, especie, sitio) {
   const base = nombreComun(p, especie); const con = conSitio(base, sitio);

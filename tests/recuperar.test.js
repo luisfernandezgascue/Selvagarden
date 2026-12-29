@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { estadoDe, loQuePide, proximo, responder, tareasDeHoy } from '../src/lib/cuidados.js';
 import { SINTOMAS, planDe, problemaDe } from '../src/lib/sintomas.js';
+import { nombreAlCambiar } from '../src/lib/nombres.js';
 import { dibujosDe, otroMes, prepararHistorial, resumenRiego, semanasDe } from '../src/lib/historial.js';
 
 const HOY = '2026-12-29'; const zona = { id: 'z', fuera: false, luz: 'media' };
@@ -48,4 +49,17 @@ test('calendario: semanas de lunes a domingo, cambio de año y resumen de riegos
   const d = semanasDe('2026-12'); assert.equal(d.length, 5); assert.deepEqual(d[0].slice(0, 2), [null, '2026-12-01']); assert.ok(d.every((s) => s.length === 7)); assert.equal(semanasDe('2027-02')[0][0], '2027-02-01'); assert.equal(semanasDe('2027-02').length, 4); assert.equal(semanasDe('2028-02').flat().filter(Boolean).length, 29);
   assert.equal(otroMes('2026-12', 1), '2027-01'); assert.equal(otroMes('2027-01', -1), '2026-12');
   const l = prepararHistorial([H(1, '2026-12-01', 'riego'), H(2, '2026-12-11', 'riego'), H(3, '2026-12-21', 'riego')], null); assert.deepEqual(resumenRiego(l, '2026-12'), { veces: 3, cada: 10, ultimo: '2026-12-21' }); assert.deepEqual(resumenRiego([], '2026-12'), { veces: 0, cada: null, ultimo: null });
+});
+
+test('era otra planta: cambia la especie y el ritmo, y se queda con sus riegos y su estado', () => {
+  const p = { ...planta({ ritmo: 1.4, secas: 2, estado: 'vigilar', motivo: 'Tiene sed', aplazado: { tierra: '2027-01-20', cura: HOY, mirada: '2027-01-05' } }) };
+  const r = responder(p, 'especie', { hoy: HOY, respuesta: { especie: 'strelitzia', nombre: 'Strelitzia' } }); assert.deepEqual(r.hecho, { que: 'sintoma', respuesta: 'especie-alocasia' });
+  const q = { ...p, ...r.cambios }; assert.equal(q.especie, 'strelitzia'); assert.equal(q.ritmo, 1); assert.equal(q.ultimo_riego, p.ultimo_riego); assert.equal(q.estado, 'vigilar'); assert.deepEqual(q.aplazado, { cura: HOY, mirada: '2027-01-05' });
+  assert.deepEqual(responder(p, 'especie', { hoy: HOY, respuesta: { agua: 'poca', nombre: 'X' } }).cambios.especie, null);
+  const [a] = prepararHistorial([H(1, HOY, 'sintoma', { respuesta: 'especie-alocasia' })], null, [especie]); assert.equal(a.que, 'especie'); assert.equal(a.detalle, 'Antes: Alocasia');
+});
+test('al cambiar de especie el nombre la sigue, salvo que sea un mote', () => {
+  const antes = { nombre: 'Alocasia', otros_nombres: ['malanga', 'oreja de elefante'] }; const de = (nombre, mas = []) => nombreAlCambiar([{ id: 'p', nombre }, ...mas], { id: 'p', nombre }, antes, 'Strelitzia');
+  assert.equal(de('Alocasia'), 'Strelitzia'); assert.equal(de('Malanga'), 'Strelitzia'); assert.equal(de('Alocasia 2'), 'Strelitzia'); assert.equal(de('Alocasia del salón'), 'Strelitzia del salón'); assert.equal(de('Paca'), 'Paca'); assert.equal(de('Alocasiana'), 'Alocasiana');
+  assert.equal(de('Alocasia', [{ id: 'q', nombre: 'Strelitzia' }]), 'Strelitzia 2'); assert.equal(nombreAlCambiar([], { id: 'p', nombre: 'La del salón' }, undefined, 'Strelitzia'), 'La del salón');
 });

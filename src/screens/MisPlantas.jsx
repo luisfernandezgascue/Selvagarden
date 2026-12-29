@@ -3,6 +3,7 @@ import { Icon } from '../icons';
 import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { nombreProducto } from '../lib/producto';
 import { DIAS_FLORES, buscarEspecies, cuando, cuantasNecesitan, cpValido, provinciaDe, sumar } from '../lib/cuidados';
+import { nombreAlCambiar, nombreLibre, sinMote } from '../lib/nombres';
 import { NO_GUARDADO, porQue } from '../lib/useSelva';
 import { useCustomer } from '../context/CustomerContext';
 import { puedeAvisos } from '../lib/avisos';
@@ -247,24 +248,38 @@ export function Buscador({ s, elegir, children }) {
     </>
   );
 }
-export function Anadir({ s, listo }) {
-  const [otra, setOtra] = useState(null); const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState('');
-  async function crear(p) { if (ocupado) return; setOcupado(true); try { listo(await s.nuevaPlanta(p)); } catch (e) { console.error('[añadir]', e.message); setFallo(NO_GUARDADO); setOcupado(false); } }
-  const aviso = fallo && <p className="dis-error" role="alert">{fallo}</p>;
+/** Qué planta es: del buscador o, si no se sabe, por a cuál se parece. */
+function QuePlanta({ s, titulo, ayuda, fallo, ocupado, elegir, llamada = '' }) {
+  const [otra, setOtra] = useState(null); const aviso = fallo && <p className="dis-error" role="alert">{fallo}</p>;
   if (otra !== null) return (
     <>
       <h1>¿A cuál se parece más?</h1><p className="ayuda">No hace falta acertar: iremos ajustando con lo que nos cuentes.</p>{aviso}
       <div className="mp-cp"><label htmlFor="pn">¿Cómo la llamas?</label><div><input id="pn" maxLength={80} placeholder="Por ejemplo, la del salón" value={otra} onChange={(e) => setOtra(e.target.value)}/></div></div>
-      <div className="mp-ops">{TIPOS.map(([agua, i, t]) => <Op key={agua} icono={i} disabled={ocupado} onClick={() => crear({ nombre: otra.trim() || t, agua })}>{t}</Op>)}</div>
+      <div className="mp-ops">{TIPOS.map(([agua, i, t]) => <Op key={agua} icono={i} disabled={ocupado} onClick={() => elegir({ nombre: otra.trim() || t, agua })}>{t}</Op>)}</div>
     </>
   );
   return (
     <>
-      <h1>¿Qué planta es?</h1>{aviso}
-      <button className="mp-nose" onClick={() => setOtra('')}>No lo sé, o no está en la lista</button>
-      <Buscador s={s} elegir={(e, nombre) => crear({ nombre, especie: e.slug })}/>
+      <h1>{titulo}</h1>{ayuda && <p className="ayuda">{ayuda}</p>}{aviso}
+      <button className="mp-nose" onClick={() => setOtra(llamada)}>No lo sé, o no está en la lista</button>
+      <Buscador s={s} elegir={(e, nombre) => elegir({ nombre, especie: e.slug })}/>
     </>
   );
+}
+export function Anadir({ s, listo }) {
+  const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState('');
+  async function crear(p) { if (ocupado) return; setOcupado(true); try { listo(await s.nuevaPlanta(p)); } catch (e) { console.error('[añadir]', e.message); setFallo(NO_GUARDADO); setOcupado(false); } }
+  return <QuePlanta s={s} titulo="¿Qué planta es?" fallo={fallo} ocupado={ocupado} elegir={crear}/>;
+}
+/** Se apuntó como otra: cambia la especie sin perder su historia. */
+export function CambiarEspecie({ s, planta, listo }) {
+  const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState(''); const { especie } = s.contexto(planta);
+  async function cambiar(p) {
+    if (ocupado) return; if (p.especie && p.especie === planta.especie) return listo();
+    const nombre = p.especie ? (especie || !TIPOS.some(([, , t]) => t === planta.nombre) ? nombreAlCambiar(s.plantas, planta, especie, p.nombre) : nombreLibre(s.plantas, p.nombre, planta.id)) : nombreLibre(s.plantas, p.nombre, planta.id);
+    setOcupado(true); setFallo(''); try { await s.responder(planta, 'especie', { respuesta: { ...p, nombre } }); listo(); } catch (e) { console.error('[especie]', e.message); setFallo(porQue(e)); setOcupado(false); }
+  }
+  return <QuePlanta s={s} titulo="¿Qué planta es en realidad?" ayuda="Su historia, sus fotos y su sitio se quedan como están. Solo cambian los consejos y cada cuánto hay que mirarla." fallo={fallo} ocupado={ocupado} elegir={cambiar} llamada={especie && sinMote(planta, especie) ? '' : planta.nombre}/>;
 }
 
 // ─── La ficha ───
@@ -291,10 +306,10 @@ export function Ficha({ s, planta, ir, otra }) {
       <div className="mp-portada"><Foto s={s} planta={planta} alt={especie?.nombre || planta.nombre}/>
         <input ref={camara} type="file" accept="image/*" hidden onChange={retratar}/><button onClick={() => camara.current?.click()} disabled={ocupado}><Icon.Camera size={18}/> {s.mias[planta.id] ? 'Cambiar foto' : 'Poner mi foto'}</button></div>
       <div className="mp-nombre"><h1>{planta.nombre}</h1><button onClick={() => ir('mote', { plantaId: planta.id })}>Cambiar nombre</button></div>
-      {especie && especie.nombre !== planta.nombre && <p className="ayuda" style={{ marginTop: 2 }}>{especie.nombre}</p>}
       {fallo && <p className="dis-error" role="alert">{fallo}</p>}
       {dicho && <p className="mp-hecho" role="status"><span>{dicho.texto}</span>{dicho.deshacer && <button onClick={dicho.deshacer}>Deshacer</button>}</p>}
       {s.otroHoy(planta) && !dicho && <p className="mp-hecho"><span>{s.otroHoy(planta)}.</span></p>}
+      <button className="mp-fila" onClick={() => ir('cual', { plantaId: planta.id })}><span><small>Qué planta es</small>{especie ? especie.nombre : 'Dinos cuál, si lo sabes'}</span><em>{especie ? 'Cambiar' : 'Elegir'}</em></button>
       <button className="mp-fila" onClick={() => ir('sitio', { plantaId: planta.id })}><span><small>Vive en</small>{zona ? zona.nombre : 'Dinos dónde'}</span><em>{zona ? 'Cambiar' : 'Elegir'}</em></button>
       {planta.unidades > 1 && <button className="mp-fila" onClick={() => ir('cuantas', { plantaId: planta.id })}><span><small>Cuántas son</small>{planta.unidades}, juntas</span><em>Cambiar</em></button>}
       {sitio && <p className="dis-aviso">{sitio}</p>}

@@ -3,7 +3,7 @@ import { Phone, TabBar } from '../components';
 import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
 import { useSelva } from '../lib/useSelva';
-import { Anadir, Baja, Buscador, CambioMaceta, DondeVive, EditarZona, Ficha, Flores, Foto, Hoy, Lista, LoQueLeGusta } from './MisPlantas';
+import { Anadir, Baja, Buscador, CambiarEspecie, CambioMaceta, DondeVive, EditarZona, Ficha, Flores, Foto, Hoy, Lista, LoQueLeGusta } from './MisPlantas';
 import { Guia, InspirarRamo } from './Guia';
 import { CompraNueva, Entrar, EntradaCasa, Invitar, QuienVive, Repetidas, Salir } from './Casa';
 import { Cuantas, Mote, PonerNombres } from './Varias';
@@ -25,6 +25,7 @@ export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
     ficha: () => planta && <Ficha s={s} planta={planta} ir={ir} otra={(p) => setPila([{ id: 'sitio', plantaId: p.id, nueva: true }])}/>,
     sitio: () => <DondeVive s={s} planta={planta} ir={ir} listo={() => (!v.nueva ? volver() : s.iguales(planta).length ? setPila([{ id: 'mote', plantaId: planta.id }]) : inicio())}/>,
     mote: () => planta && <Mote key={planta.id} s={s} planta={planta} listo={pila.length > 1 ? volver : inicio}/>,
+    cual: () => planta && <CambiarEspecie key={planta.id} s={s} planta={planta} listo={volver}/>,
     cuantas: () => planta && <Cuantas s={s} planta={planta} listo={volver}/>,
     zona: () => zona && <EditarZona key={zona.id} s={s} zona={zona} listo={volver}/>,
     anadir: () => <Anadir s={s} listo={(p) => setPila([{ id: 'sitio', plantaId: p.id, nueva: true }])}/>,

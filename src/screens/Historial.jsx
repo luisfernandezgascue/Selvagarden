@@ -10,7 +10,7 @@ const nombreDia = (dia, hoy) => (dia === hoy ? 'Hoy' : new Date(`${dia}T12:00:00
 export default function Historial({ s, planta }) {
   const [hechos, setHechos] = useState(null); const [mes, setMes] = useState(s.hoy.slice(0, 7)); const [dia, setDia] = useState(null);
   useEffect(() => { let vivo = true; historia(planta.id, 500).then((h) => vivo && setHechos(h)); return () => { vivo = false; }; }, [planta]);
-  const lista = useMemo(() => prepararHistorial(hechos || [], planta), [hechos, planta]);
+  const lista = useMemo(() => prepararHistorial(hechos || [], planta, s.especies), [hechos, planta, s.especies]);
   const px = s.proximo(planta); const toca = px.tipo === 'tierra' && px.dia > s.hoy ? px.dia : null;
   const primero = lista.at(-1)?.dia.slice(0, 7) || mes; const ultimo = toca && toca.slice(0, 7) > s.hoy.slice(0, 7) ? toca.slice(0, 7) : s.hoy.slice(0, 7);
   const r = resumenRiego(lista, mes); const ver = lista.filter((a) => (dia ? a.dia === dia : a.dia.startsWith(mes)));

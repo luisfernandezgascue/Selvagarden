@@ -145,6 +145,8 @@ const sin = (o, ...claves) => Object.fromEntries(Object.entries(o || {}).filter(
 export function responder(planta, que, { hoy, respuesta, motivo, especie, zona, cp } = {}) {
   const ap = planta.aplazado || {}; const ritmo = Number(planta.ritmo) || 1;
   switch (que) {
+    // Era otra planta: cambia la especie y lo aprendido con la anterior. Los riegos, las fotos y su estado se quedan.
+    case 'especie': return { cambios: { especie: respuesta.especie || null, agua: respuesta.agua || null, nombre: respuesta.nombre, ritmo: 1, secas: 0, aplazado: sin(ap, 'tierra', 'frio', 'abono', 'maceta') }, hecho: { que: 'sintoma', respuesta: `especie-${planta.especie || 'otra'}` } };
     case 'riego': { // estaba seca, o la ha regado por su cuenta
       if (planta.ultimo_riego === hoy) return { cambios: { ultimo_riego: hoy }, hecho: null }; // ya estaba apuntado: pulsar otra vez no cuenta ni enseña nada
       const secas = (planta.secas || 0) + 1; // tres veces seguidas seca a la primera: se mira algo antes
