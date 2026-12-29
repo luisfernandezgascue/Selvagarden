@@ -505,3 +505,4 @@ a { text-decoration: none; }
 .mp-cp input.casa-escribir { font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase; }
 .casa-dos { margin-top: 16px; } .casa-dos > div { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 12px; background: #fff; border-radius: 18px; }
 .mp-vacia .suave { margin-top: 6px; }
+.mp .ayuda + .mp-portada { margin-top: 14px; }

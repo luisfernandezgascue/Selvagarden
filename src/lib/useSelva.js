@@ -4,6 +4,7 @@ import { cargarSelva, guardarRespuesta, crearZona, cambiarZona, borrarZona, crea
 import { avisoDeSitio, cuantasNecesitan, estadoDe, hoyISO, loQuePide, proximo, tareasDeHoy } from './cuidados';
 import { anotarVisto, numeroEnIcono } from './avisos';
 import { conAviso } from './casa';
+import { iguales, nombreComun, nombreLibre } from './nombres';
 import { compartida, hechoPorOtro, nombreEnCasa, seAdelanto } from './casa-datos';
 
 const VACIA = { plantas: [], mias: {}, zonas: [], especies: [], flores: [], fotos: {}, catalogo: [], casa: null, hechosHoy: [], porPoner: [] };
@@ -50,7 +51,19 @@ export function useSelva() {
     async nuevaZona(z) { const zona = await crearZona(customer.id, z); setD((x) => ({ ...x, zonas: [...x.zonas, zona] })); return zona; },
     async editarZona(id, z) { const zona = await cambiarZona(id, z); setD((x) => ({ ...x, zonas: x.zonas.map((q) => (q.id === id ? zona : q)) })); },
     async quitarZona(id) { await borrarZona(id); setD((x) => ({ ...x, zonas: x.zonas.filter((q) => q.id !== id), plantas: x.plantas.map((p) => (p.zona_id === id ? { ...p, zona_id: null } : p)) })); },
-    async nuevaPlanta(p) { const planta = await crearPlanta(customer.id, { ...p, desde: hoy }); poner(planta); return planta; },
+    iguales: (p) => iguales(d.plantas, p),
+    async nuevaPlanta(p) { const planta = await crearPlanta(customer.id, { ...p, nombre: nombreLibre(d.plantas, p.nombre), desde: hoy }); poner(planta); return planta; },
+    /** «Tengo otra igual»: la misma especie, con su propio nombre y su propio riego. */
+    async otraIgual(p) { const planta = await crearPlanta(yo, { nombre: nombreLibre(d.plantas, nombreComun(p, contexto(p).especie)), especie: p.especie, agua: p.agua, product_id: p.product_id, desde: hoy }); poner(planta); return planta; },
+    /** Un grupo apuntado como una sola pasa a ser varias plantas. De una en una: si algo falla a medias, no sobra ni falta ninguna. */
+    async separar(p) {
+      const base = nombreComun(p, contexto(p).especie); const todas = [...d.plantas]; let grupo = p;
+      while (grupo.unidades > 1) {
+        const copia = await crearPlanta(yo, { nombre: nombreLibre(todas, base), especie: p.especie, agua: p.agua, product_id: p.product_id, zona_id: p.zona_id, maceta: p.maceta, desde: p.desde });
+        grupo = await cambiarPlanta(p.id, { unidades: grupo.unidades - 1 }); poner(grupo);
+        const lista = await cambiarPlanta(copia.id, { ultimo_riego: p.ultimo_riego, ultimo_abono: p.ultimo_abono, ultima_maceta: p.ultima_maceta, ultima_mirada: p.ultima_mirada, ritmo: p.ritmo, aplazado: p.aplazado }); poner(lista); todas.push(lista);
+      }
+    },
     /** Una planta comprada, en una casa compartida: se pone solo si quien la compró quiere. */
     async ponerCompra(c) { const planta = await crearPlanta(yo, c); setD((x) => ({ ...x, porPoner: x.porPoner.filter((q) => q.compra !== c.compra) })); poner(planta); },
     apartarCompra(c) { apartarCompra(c.compra); setD((x) => ({ ...x, porPoner: x.porPoner.filter((q) => q.compra !== c.compra) })); },

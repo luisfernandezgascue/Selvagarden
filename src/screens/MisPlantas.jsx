@@ -72,7 +72,7 @@ export function Hoy({ s, ir, children }) {
         <div className="mp-tarea" key={t.id}>
           <header>
             <button className="mp-mini" aria-label={`Ver ${t.planta.nombre}`} onClick={() => ir('ficha', { plantaId: t.planta.id })}><Foto s={s} planta={t.planta}/></button>
-            <p><small className="hoy">{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}</p>
+            <p><small className="hoy">{t.tipo === 'sitio' ? 'Para empezar' : 'Hoy'}{total > 1 && ` · quedan ${total}`}</small>{t.planta.nombre}{s.iguales(t.planta).length > 0 && s.contexto(t.planta).zona && <small>{s.contexto(t.planta).zona.nombre}</small>}</p>
           </header>
           <h2>{PREGUNTAS[t.tipo].titulo}</h2>
           {(t.texto || PREGUNTAS[t.tipo].ayuda) && <p className="ayuda">{t.texto || PREGUNTAS[t.tipo].ayuda}</p>}
@@ -177,7 +177,7 @@ export function Flores({ s }) {
 
 // ─── Dónde vive ───
 const DENTRO = ['Salón', 'Cocina', 'Dormitorio', 'Baño', 'Despacho', 'Entrada']; const FUERA = ['Terraza', 'Balcón', 'Patio', 'Jardín']; const VARIOS = ['Dormitorio', 'Baño', 'Balcón'];
-export function DondeVive({ s, planta, listo }) {
+export function DondeVive({ s, planta, listo, ir }) {
   const [z, setZ] = useState(null); const [ocupado, setOcupado] = useState(false); const [fallo, setFallo] = useState('');
   const usado = (n) => s.zonas.some((q) => q.nombre === n); const libre = (n) => { let x = n; for (let i = 2; usado(x); i++) x = `${n} ${i}`; return x; };
   // Los sitios que ya tiene no se repiten; de dormitorios y baños puede haber más de uno.
@@ -190,6 +190,7 @@ export function DondeVive({ s, planta, listo }) {
   if (!z) return (
     <>
       {planta && <p className="ayuda">{planta.nombre}</p>}<h1>¿Dónde la tienes?</h1>{aviso}
+      {planta?.unidades > 1 && !planta.zona_id && planta.customer_id === s.yo && <p className="mp-hecho" style={{ marginTop: 12 }}><span>Son {planta.unidades}. ¿No van todas al mismo sitio?</span><button onClick={() => ir('cuantas', { plantaId: planta.id })}>Separarlas</button></p>}
       {s.zonas.length > 0 && <><p className="dis-grupo">Tus sitios</p><div className="mp-sitios">{s.zonas.map((q) => <button key={q.id} disabled={ocupado} aria-pressed={planta?.zona_id === q.id} onClick={() => guardar(q)}>{q.nombre}</button>)}</div></>}
       <p className="dis-grupo">{s.zonas.length ? 'Otro sitio, dentro de casa' : 'Dentro de casa'}</p><div className="mp-sitios">{ofrecer(DENTRO, false)}</div>
       <p className="dis-grupo">{s.zonas.length ? 'Otro sitio, fuera' : 'Fuera'}</p><div className="mp-sitios">{ofrecer(FUERA, true)}</div>
@@ -273,26 +274,25 @@ export function LoQueLeGusta({ e }) {
 const HECHO = { riego: 'Regada', humeda: 'Tierra húmeda, sin regar', abono: 'Abonada', maceta: 'Cambio de maceta', poda: 'Podada', frio: 'Protegida del frío', sitio: 'Cambio de sitio', foto: 'Foto analizada', baja: 'Baja' };
 const textoHecho = (h) => (h.que === 'mirada' ? `La viste ${h.respuesta}` : h.que === 'sintoma' ? 'Revisaste un problema' : h.que === 'maceta' && h.respuesta === 'no hace falta' ? 'La maceta aún le vale' : HECHO[h.que] || h.que);
 
-export function Ficha({ s, planta, ir }) {
-  const [pasado, setPasado] = useState([]); const [fallo, setFallo] = useState(''); const [dicho, setDicho] = useState(null); const [editando, setEditando] = useState(null); const [ocupado, setOcupado] = useState(false); const camara = useRef();
+export function Ficha({ s, planta, ir, otra }) {
+  const [pasado, setPasado] = useState([]); const [fallo, setFallo] = useState(''); const [dicho, setDicho] = useState(null); const [ocupado, setOcupado] = useState(false); const camara = useRef();
   useEffect(() => { let vivo = true; historia(planta.id).then((h) => vivo && setPasado(h)); return () => { vivo = false; }; }, [planta]);
   const { especie, zona } = s.contexto(planta); const e = s.estado(planta); const px = s.proximo(planta); const sitio = s.sitio(planta);
   const toca = px.tipo === 'tierra' && px.dia <= s.hoy; const regada = (p) => `Regada. ${s.proximo(p).texto}.`;
   const noSale = (e) => { setDicho(e.adelantado ? { texto: e.aviso } : null); if (!e.adelantado) setFallo(porQue(e)); };
   async function hacer(que, texto) { if (ocupado) return; setOcupado(true); setFallo(''); try { const r = await s.responder(planta, que, {}); setDicho({ texto: texto(r.planta), deshacer: async () => { try { await r.deshacer(); setDicho(null); } catch (e) { noSale(e); } } }); } catch (e) { noSale(e); } finally { setOcupado(false); } }
   async function retratar(ev) { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setOcupado(true); setFallo(''); try { await s.ponerFoto(planta, f); } catch (e2) { console.error('[foto]', e2.message); setFallo('No se ha podido guardar la foto. Prueba con otra.'); } finally { setOcupado(false); } }
-  async function renombrar(ev) { ev.preventDefault(); if (!editando.trim()) return; try { await s.editarPlanta(planta.id, { nombre: editando.trim() }); setEditando(null); } catch { setFallo(NO_GUARDADO); } }
   return (
     <>
       <div className="mp-portada"><Foto s={s} planta={planta} alt={especie?.nombre || planta.nombre}/>
         <input ref={camara} type="file" accept="image/*" hidden onChange={retratar}/><button onClick={() => camara.current?.click()} disabled={ocupado}><Icon.Camera size={18}/> {s.mias[planta.id] ? 'Cambiar foto' : 'Poner mi foto'}</button></div>
-      {editando === null ? <div className="mp-nombre"><h1>{planta.nombre}</h1><button onClick={() => setEditando(planta.nombre)}>Cambiar nombre</button></div>
-        : <form className="mp-cp" onSubmit={renombrar}><label htmlFor="nom">Nombre</label><div><input id="nom" autoFocus maxLength={80} value={editando} onChange={(x) => setEditando(x.target.value)}/><button>Guardar</button></div></form>}
+      <div className="mp-nombre"><h1>{planta.nombre}</h1><button onClick={() => ir('mote', { plantaId: planta.id })}>Cambiar nombre</button></div>
       {especie && especie.nombre !== planta.nombre && <p className="ayuda" style={{ marginTop: 2 }}>{especie.nombre}</p>}
       {fallo && <p className="dis-error" role="alert">{fallo}</p>}
       {dicho && <p className="mp-hecho" role="status"><span>{dicho.texto}</span>{dicho.deshacer && <button onClick={dicho.deshacer}>Deshacer</button>}</p>}
       {s.otroHoy(planta) && !dicho && <p className="mp-hecho"><span>{s.otroHoy(planta)}.</span></p>}
       <button className="mp-fila" onClick={() => ir('sitio', { plantaId: planta.id })}><span><small>Vive en</small>{zona ? zona.nombre : 'Dinos dónde'}</span><em>{zona ? 'Cambiar' : 'Elegir'}</em></button>
+      {planta.unidades > 1 && <button className="mp-fila" onClick={() => ir('cuantas', { plantaId: planta.id })}><span><small>Cuántas son</small>{planta.unidades}, juntas</span><em>Cambiar</em></button>}
       {sitio && <p className="dis-aviso">{sitio}</p>}
       {zona && !(toca && e.nivel === 'bien') && <div className={`mp-estado ${e.nivel}`}><p><small>{e.nivel === 'bien' ? 'Va bien' : e.nivel === 'vigilar' ? 'A vigilar' : 'En riesgo'}</small>{e.nivel === 'bien' ? px.texto : e.motivo}</p></div>}
       {zona && (toca ? <div className="mp-tarea quieta"><h2>¿Cómo está la tierra?</h2><p className="ayuda">Hoy toca mirarla. Mete un dedo hasta la mitad.</p><div className="mp-botones"><button className="fuerte" disabled={ocupado} onClick={() => hacer('riego', regada)}>Seca, la riego</button><button disabled={ocupado} onClick={() => hacer('humeda', (p) => `Mejor esperar. ${s.proximo(p).texto}.`)}>Aún está húmeda</button></div></div>
@@ -302,6 +302,7 @@ export function Ficha({ s, planta, ir }) {
         <Op icono="🪴" onClick={() => ir('maceta', { plantaId: planta.id })}>Le he cambiado la maceta</Op>
         <Op icono="🌱" disabled={ocupado} onClick={() => hacer('abono', () => 'Abonada. Apuntado.')}>La he abonado</Op>
       </div>
+      <Op icono="➕" sub="Con su nombre, su foto y su riego" disabled={ocupado} onClick={async () => { setOcupado(true); setFallo(''); try { otra(await s.otraIgual(planta)); } catch (e) { console.error('[otra]', e.message); setFallo(NO_GUARDADO); setOcupado(false); } }}>Tengo otra igual</Op>
       {especie && <><h2>Lo que le gusta</h2><LoQueLeGusta e={especie}/></>}
       {pasado.length > 0 && <><h2>Lo último</h2><ul className="mp-historia">{pasado.slice(0, 6).map((h) => <li key={h.id}><span>{textoHecho(h)}{s.nombreDe(h.customer_id) && ` · ${s.nombreDe(h.customer_id)}`}</span><small>{cuando(h.dia, s.hoy) === 'hoy' && h.dia === s.hoy ? 'hoy' : new Date(`${h.dia}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small></li>)}</ul></>}
       <button className="suave" style={{ marginTop: 20 }} onClick={() => ir('baja', { plantaId: planta.id })}>Ya no la tengo</button>

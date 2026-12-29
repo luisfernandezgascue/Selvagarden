@@ -6,6 +6,7 @@ import { useSelva } from '../lib/useSelva';
 import { Anadir, Baja, Buscador, CambioMaceta, DondeVive, EditarZona, Ficha, Flores, Foto, Hoy, Lista, LoQueLeGusta } from './MisPlantas';
 import { Guia, InspirarRamo } from './Guia';
 import { CompraNueva, Entrar, EntradaCasa, Invitar, QuienVive, Repetidas, Salir } from './Casa';
+import { Cuantas, Mote, PonerNombres } from './Varias';
 import { puedeCompartir } from '../lib/casa';
 
 const Cargando = () => <div className="mp-cargando" role="status" aria-label="Cargando"><i/></div>;
@@ -21,8 +22,10 @@ export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
   const nombre = customer?.nombre?.split(' ')[0]; const tienda = () => onTab('shop'); const invita = puedeCompartir(customer, s.casa);
 
   const pantallas = {
-    ficha: () => planta && <Ficha s={s} planta={planta} ir={ir}/>,
-    sitio: () => <DondeVive s={s} planta={planta} listo={() => (v.nueva ? inicio() : volver())}/>,
+    ficha: () => planta && <Ficha s={s} planta={planta} ir={ir} otra={(p) => setPila([{ id: 'sitio', plantaId: p.id, nueva: true }])}/>,
+    sitio: () => <DondeVive s={s} planta={planta} ir={ir} listo={() => (!v.nueva ? volver() : s.iguales(planta).length ? setPila([{ id: 'mote', plantaId: planta.id }]) : inicio())}/>,
+    mote: () => planta && <Mote key={planta.id} s={s} planta={planta} listo={pila.length > 1 ? volver : inicio}/>,
+    cuantas: () => planta && <Cuantas s={s} planta={planta} listo={volver}/>,
     zona: () => zona && <EditarZona key={zona.id} s={s} zona={zona} listo={volver}/>,
     anadir: () => <Anadir s={s} listo={(p) => setPila([{ id: 'sitio', plantaId: p.id, nueva: true }])}/>,
     maceta: () => planta && <CambioMaceta s={s} planta={planta} listo={volver} tienda={tienda} verProducto={verProducto}/>,
@@ -57,6 +60,7 @@ export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
               {!s.plantas.length && !s.error && <div className="mp-vacia"><b>Apunta tu primera planta</b><p>Te decimos cuándo mirarla y qué necesita. Da igual dónde la compraste.</p><button className="principal" onClick={() => ir('anadir')}>Añadir una planta</button>{!s.compartida && <button className="suave" onClick={() => ir('entrar')}>Tengo un código de otra casa</button>}</div>}
               <CompraNueva s={s}/>
               {!s.plantas.length && diagnostico}
+              <PonerNombres s={s} ir={ir}/>
               {s.plantas.length > 0 && <Lista s={s} ir={ir}/>}
               <Flores s={s}/>
               {invita && <EntradaCasa s={s} ir={ir}/>}
