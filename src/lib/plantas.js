@@ -89,6 +89,6 @@ export async function borrarZona(id) { const { error } = await supabase.from('zo
 export const crearPlanta = (customer_id, p) => uno(supabase.from('plantas_cliente').insert({ customer_id, ...p }));
 export const cambiarPlanta = (id, p) => uno(supabase.from('plantas_cliente').update(p).eq('id', id));
 export async function apuntarFoto(planta, nota, yo) { const { error } = await supabase.from('cuidados_hechos').insert({ que: 'foto', nota: nota.slice(0, 2000), planta_id: planta.id, customer_id: yo }); if (error) console.error('[plantas] foto:', error.message); }
-export async function historia(plantaId) { try { return await leer(supabase.from('cuidados_hechos').select('id, dia, que, respuesta, nota, customer_id').eq('planta_id', plantaId).order('created_at', { ascending: false }).limit(12)); } catch { return []; } }
+export async function historia(plantaId, cuantos = 12) { try { return await leer(supabase.from('cuidados_hechos').select('id, dia, que, respuesta, nota, customer_id, created_at').eq('planta_id', plantaId).order('created_at', { ascending: false }).limit(cuantos)); } catch { return []; } }
 export async function guardarCP(customerId, codigo_postal) { const { data, error } = await supabase.from('customers').update({ codigo_postal }).eq('id', customerId).select('id'); if (error || !data?.length) throw new Error(error?.message || 'sin permiso'); }
 export async function saldoFotos() { const { data, error } = await supabase.rpc('mis_fotos_ia'); if (error) { console.error('[fotos]', error.message); return null; } return data; }

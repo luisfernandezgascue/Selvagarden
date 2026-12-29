@@ -73,7 +73,7 @@ test('la clave y la prueba, solo con cuenta, y la privada no sale nunca', async 
 test('naranja: solo la planta que pide algo, y siempre dice qué', () => {
   const ctx = { especie: ESPECIE, zona: { fuera: false, luz: 'media' }, hoy: '2026-12-26' }; const a = planta('1a'); const b = planta('1b', { ultimo_riego: '2026-12-25' }); const tareas = [{ tipo: 'tierra', planta: a }, { tipo: 'mirada', planta: a }];
   assert.deepEqual(loQuePide(a, ctx, tareas), { texto: 'Mira la tierra hoy', hoy: true }); assert.equal(loQuePide(b, ctx, tareas), null); assert.equal(cuantasNecesitan(tareas), 1);
-  assert.deepEqual(loQuePide({ ...b, estado: 'vigilar', motivo: 'Le falta luz' }, ctx, tareas), { texto: 'Le falta luz', hoy: false }); assert.equal(loQuePide({ ...a, estado: 'riesgo', motivo: 'Puede ser un hongo' }, ctx, tareas).texto, 'Puede ser un hongo');
+  assert.deepEqual(loQuePide({ ...b, estado: 'vigilar', motivo: 'Le falta luz' }, ctx, tareas), null); assert.equal(loQuePide({ ...a, estado: 'riesgo', motivo: 'Puede ser un hongo' }, ctx, tareas).texto, 'Puede ser un hongo');
 });
 
 test('el aviso cuenta todas las plantas que piden algo hoy, igual que la app', async () => {

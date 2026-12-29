@@ -506,3 +506,23 @@ a { text-decoration: none; }
 .casa-dos { margin-top: 16px; } .casa-dos > div { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 12px; background: #fff; border-radius: 18px; }
 .mp-vacia .suave { margin-top: 6px; }
 .mp .ayuda + .mp-portada { margin-top: 14px; }
+.mp-estado.mejora { background: var(--c-gold-light); color: #5E4A28; } .mp-estado.mejora small { color: #5E4A28; }
+.mp-estado .mp-pasos { margin: 12px 0; font-size: 16px; font-weight: 400; color: var(--c-black); } .mp-estado .suave { margin-top: 4px; }
+.mp-tarea .mp-pasos { margin-top: 12px; } .mp-tarea .mp-pasos li { padding: 0 0 4px; }
+.his-caja { scroll-margin-top: 70px; }
+
+/* ============ HISTORIAL ============ */
+.his { background: #fff; border-radius: 22px; padding: 12px; }
+.his header { display: flex; align-items: center; gap: 8px; } .his header p { flex: 1; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.3; } .his header small { display: block; font-size: 14px; font-weight: 400; color: var(--c-gray); }
+.his header button { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; background: var(--c-green-light); color: var(--c-green-dark); border: none; border-radius: 50%; } .his header button:disabled { opacity: .35; } .his .gira svg { transform: rotate(180deg); }
+.his-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 12px 0 6px; }
+.his-mes b { text-align: center; font-size: 14px; font-weight: 500; color: var(--c-gray); padding-bottom: 2px; }
+.his-mes button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 50px; padding: 5px 0 3px; background: none; border: 2px solid transparent; border-radius: 13px; color: var(--c-black); font-size: 15px; line-height: 1.2; }
+.his-mes button:not(:disabled) { background: var(--c-green-light); font-weight: 600; } .his-mes button:disabled { color: #6B716C; }
+.his-mes em { font-style: normal; font-size: 14px; line-height: 1.3; letter-spacing: -2px; }
+.his-mes .hoy { border-color: var(--c-green-dark); } .his-mes .toca:not(:disabled) { background: none; border: 2px dashed var(--c-green); } .his-mes .elegido:not(:disabled) { background: var(--c-green-dark); color: #fff; }
+.his-toca { display: flex; align-items: center; gap: 9px; margin: 10px 4px 4px; font-size: 15px; color: var(--c-gray); } .his-toca::first-letter { text-transform: uppercase; } .his-toca i { width: 16px; height: 16px; flex-shrink: 0; border: 2px dashed var(--c-green); border-radius: 5px; }
+.his-dia { margin: 14px 4px 0; } .his-dia h3 { font-size: 15px; font-weight: 600; color: var(--c-gray); } .his-dia h3::first-letter { text-transform: uppercase; }
+.his-dia ul { list-style: none; padding: 0; } .his-dia li { display: flex; align-items: flex-start; gap: 11px; padding: 9px 0; border-bottom: 1px solid var(--c-line); font-size: 16px; line-height: 1.35; } .his-dia li:last-child { border-bottom: none; }
+.his-dia i { font-style: normal; } .his-dia li > div { flex: 1; min-width: 0; } .his-dia li p { font-size: 15px; color: var(--c-gray); margin-top: 2px; white-space: pre-line; } .his-dia li small { font-size: 14px; color: var(--c-gray); white-space: nowrap; }
+.his-dia summary { cursor: pointer; min-height: 24px; color: var(--c-green-dark); font-weight: 600; }

@@ -35,3 +35,8 @@ export const SINTOMAS = [
     { id: 'maceta', texto: 'Lleva años en la misma maceta', causa: 'Se le ha quedado pequeña la maceta', hacer: ['Mira si salen raíces por debajo.', 'Si salen, en primavera pásala a una maceta un poco más ancha.', 'Pon tierra nueva: ya lleva alimento.'], necesita: ['maceta', 'tierra'] },
   ] },
 ];
+
+/** «puntas-otro» → qué se veía, por qué es y qué hacer. */
+export function problemaDe(id) { const [s, ...o] = (id || '').split('-'); const sintoma = SINTOMAS.find((x) => x.id === s); const op = sintoma?.opciones.find((x) => x.id === o.join('-')); return op ? { ...op, sintoma: sintoma.texto } : null; }
+/** El plan de una planta que no está bien, a partir del motivo guardado en su ficha. Null si no hay uno nuestro. */
+export function planDe(planta) { if (!planta?.motivo || planta.estado === 'bien') return null; for (const x of SINTOMAS) { const op = x.opciones.find((o) => o.causa === planta.motivo); if (op) return { ...op, sintoma: x.texto }; } return null; }

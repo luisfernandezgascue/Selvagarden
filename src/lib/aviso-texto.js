@@ -2,7 +2,7 @@ import { sinRepetir } from './nombres.js';
 // Lo que dice la notificación. Una al día, con todo junto y sin exclamaciones.
 const lista = (n) => (n.length <= 1 ? n[0] : n.length > 3 ? `${n.slice(0, 2).join(', ')} y ${n.length - 2} más` : `${n.slice(0, -1).join(', ')} y ${n.at(-1)}`);
 const FRASE = {
-  frio: (n) => `Protege del frío: ${n}.`, tierra: (n) => `Mira la tierra: ${n}.`, mirada: (n) => `Dinos cómo ves: ${n}.`,
+  frio: (n) => `Protege del frío: ${n}.`, tierra: (n) => `Mira la tierra: ${n}.`, mirada: (n) => `Dinos cómo ves: ${n}.`, cura: (n) => `Tienes algo pendiente con: ${n}.`,
   maceta: (n) => `Mira si pide maceta nueva: ${n}.`, abono: (n) => `Le toca abono: ${n}.`,
 };
 /** null si hoy no hay nada que hacer: entonces no se avisa. «Dinos dónde vive» no merece un aviso. */

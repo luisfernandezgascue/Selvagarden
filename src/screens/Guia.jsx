@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { SINTOMAS } from '../lib/sintomas';
-import { cuando, sumar } from '../lib/cuidados';
 import { apuntarFoto, saldoFotos } from '../lib/plantas';
 import { hayFotos, textoSaldo } from '../lib/fotos-ia';
 import { enlaceWhatsApp } from '../lib/contacto';
@@ -51,8 +50,9 @@ export function Guia({ s, planta, listo, verProducto }) {
   async function resolver(o) {
     setOp(o); setDicho(''); setFallo('');
     if (!planta || o.leve) return;
-    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho(`Apuntado en su ficha. Mira cómo sigue ${cuando(sumar(s.hoy, 7), s.hoy)}.`); } catch (e) { setFallo(e.aviso || 'No se ha podido apuntar en su ficha.'); }
+    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho('Apuntado en su ficha.'); } catch (e) { setFallo(e.aviso || 'No se ha podido apuntar en su ficha.'); }
   }
+  async function hechoTodo() { setFallo(''); try { await s.responder(planta, 'cura', {}); listo(); } catch (e) { setFallo(porQue(e)); } }
   async function regada() { try { await s.responder(planta, 'riego', {}); setDicho('Regada. Apuntado en su ficha.'); setOp({ ...op, regada: false }); } catch (e) { setFallo(porQue(e)); } }
   const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Mi planta${planta ? ` (${planta.nombre})` : ''}: ${sin?.texto || 'no sé qué le pasa'}. ¿Me ayudáis?`);
   const bloqueFoto = (
@@ -68,7 +68,7 @@ export function Guia({ s, planta, listo, verProducto }) {
       <Remedios s={s} planta={planta} necesita={op.necesita} verProducto={verProducto}/>
       {dicho && <p className="mp-hecho" role="status"><span>{dicho}</span></p>}{fallo && <p className="dis-error" role="alert">{fallo}</p>}
       {planta && op.regada && <button className="principal" onClick={regada}>Ya la he regado</button>}
-      <button className={planta && op.regada ? 'suave' : 'principal'} onClick={listo}>Hecho</button>
+      {planta && !op.leve ? <>{op.regada === undefined && <button className="principal" onClick={hechoTodo}>Ya lo he hecho</button>}<button className={op.regada === false ? 'principal' : 'suave'} onClick={listo}>{op.regada === false ? 'Listo' : 'Lo haré luego'}</button><p className="ayuda">En una semana te preguntamos cómo sigue.</p></> : <button className="principal" onClick={listo}>Entendido</button>}
       {op.grave && whatsapp && <a className="suave" href={whatsapp} target="_blank" rel="noopener noreferrer">Preguntar a la tienda</a>}
       <button className="suave" onClick={() => { setOp(null); setConFoto(false); }}>No es esto</button>
     </>

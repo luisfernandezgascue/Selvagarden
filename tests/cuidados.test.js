@@ -34,7 +34,7 @@ test('se mira antes en verano, con sol y en maceta pequeña; después en inviern
 test('aprende: si seguía húmeda, espera más; si está seca tres veces seguidas, mira antes', () => {
   const ctx = { especie: MONSTERA, zona: SALON, cp: '31001', hoy: HOY }; let p = planta({ ultimo_riego: '2026-12-10' });
   const h = responder(p, 'humeda', ctx); assert.equal(h.cambios.ritmo, 1.12); assert.equal(h.cambios.aplazado.tierra, '2026-12-31'); assert.equal(h.hecho.que, 'humeda'); assert.equal(h.cambios.ultimo_riego, undefined);
-  for (let i = 0; i < 3; i++) p = { ...p, ...responder(p, 'riego', ctx).cambios };
+  for (let i = 0; i < 3; i++) p = { ...p, ...responder(p, 'riego', { ...ctx, hoy: `2026-12-${24 + i}` }).cambios };
   assert.equal(p.ritmo, 0.93); assert.equal(p.secas, 0); assert.equal(p.ultimo_riego, HOY); assert.equal(p.aplazado.tierra, undefined);
   for (let i = 0; i < 40; i++) p = { ...p, ...responder(p, 'humeda', ctx).cambios }; assert.equal(p.ritmo, 2.5); // con tope
 });

@@ -1,4 +1,5 @@
 // Qué le toca a cada planta y cuándo. Son reglas, sin IA: no cuestan nada y se pueden explicar.
+import { planDe } from './sintomas.js';
 // La app nunca manda regar por calendario: dice cuándo mirar la tierra y aprende de lo que contesta el cliente.
 
 // ─── Fechas (siempre 'AAAA-MM-DD', sin horas, para que no bailen con el cambio de hora) ───
@@ -80,9 +81,11 @@ export function avisoDeSitio({ especie: e, zona }) {
 
 /** Bien, a vigilar o en riesgo, siempre con el motivo. */
 export function estadoDe(planta, ctx) {
-  if (planta.estado === 'riesgo') return { nivel: 'riesgo', motivo: planta.motivo || 'La viste mal' };
+  const curada = planta.estado !== 'bien' && Boolean(planta.aplazado?.cura); // ya se ha hecho lo recomendado: ahora toca esperar
+  if (planta.estado === 'riesgo' && !curada) return { nivel: 'riesgo', motivo: planta.motivo || 'La viste mal' };
   const protegida = planta.aplazado?.frio && diasEntre(ctx.hoy, planta.aplazado.frio) > 30; // «más tarde» no es «ya está»
   if (peligroDeFrio(planta, ctx) && !protegida) return { nivel: 'riesgo', motivo: 'Una helada puede matarla' };
+  if (curada) return { nivel: 'mejora', motivo: `Volvemos a mirarla ${cuando(planta.aplazado.mirada || ctx.hoy, ctx.hoy)}` };
   if (planta.estado === 'vigilar') return { nivel: 'vigilar', motivo: planta.motivo || 'La viste regular' };
   if (ctx.zona && avisoDeSitio(ctx)) return { nivel: 'vigilar', motivo: 'El sitio no le va del todo' };
   const pasados = diasEntre(proximaTierra(planta, ctx), ctx.hoy);
@@ -106,6 +109,7 @@ export function tareasDeHoy({ plantas, zonas = [], especies = [], cp, hoy }) {
     if (!zona) { poner('sitio', 1); continue; } // sin saber dónde vive no se le pregunta nada más
     const mirada = proximaMirada(planta);
     if (planta.estado !== 'bien' && planta.aplazado?.mirada <= hoy) poner('mirada', 2);
+    else if (planDe(planta) && !planta.aplazado?.cura && !(planta.aplazado?.pasos > hoy)) poner('cura', 2);
     const tierra = proximaTierra(planta, ctx);
     if (tierra <= hoy) poner('tierra', 3 - Math.min(diasEntre(tierra, hoy), 30) / 100);
     if (planta.estado === 'bien' && planta.ultimo_riego === hoy) continue; // la acaba de regar: hoy no se le pide nada más
@@ -119,13 +123,13 @@ export function tareasDeHoy({ plantas, zonas = [], especies = [], cp, hoy }) {
 
 /** Cuántas plantas distintas necesitan algo hoy. */
 export const cuantasNecesitan = (tareas) => new Set(tareas.map((t) => t.planta.id)).size;
-const PIDE = { frio: 'Protégela del frío', sitio: 'Dinos dónde vive', tierra: 'Mira la tierra hoy', mirada: 'Dinos cómo la ves', maceta: 'Mira si pide maceta', abono: 'Le toca abono' };
+const PIDE = { frio: 'Protégela del frío', sitio: 'Dinos dónde vive', tierra: 'Mira la tierra hoy', mirada: 'Dinos cómo la ves', cura: 'Haz lo que le recomendamos', maceta: 'Mira si pide maceta', abono: 'Le toca abono' };
 /** Lo que pide una planta, en pocas palabras, o null si está tranquila. Es lo que se pinta de naranja. */
 export function loQuePide(planta, ctx, tareas) {
   const t = tareas.find((x) => x.planta.id === planta.id); const e = estadoDe(planta, ctx);
   if (e.nivel === 'riesgo') return { texto: e.motivo, hoy: Boolean(t) };
   if (t) return { texto: PIDE[t.tipo], hoy: true };
-  return e.nivel === 'vigilar' ? { texto: e.motivo, hoy: false } : null;
+  return null; // «a vigilar» sin nada que hacer hoy no se pinta: si no, saldría naranja con «Todo al día»
 }
 
 /** Lo próximo de una planta, para su ficha y para «Todo al día». */
@@ -142,8 +146,9 @@ export function responder(planta, que, { hoy, respuesta, motivo, especie, zona, 
   const ap = planta.aplazado || {}; const ritmo = Number(planta.ritmo) || 1;
   switch (que) {
     case 'riego': { // estaba seca, o la ha regado por su cuenta
+      if (planta.ultimo_riego === hoy) return { cambios: { ultimo_riego: hoy }, hecho: null }; // ya estaba apuntado: pulsar otra vez no cuenta ni enseña nada
       const secas = (planta.secas || 0) + 1; // tres veces seguidas seca a la primera: se mira algo antes
-      return { cambios: { ultimo_riego: hoy, secas: secas >= 3 ? 0 : secas, ritmo: secas >= 3 ? acotar(+(ritmo * 0.93).toFixed(2), 0.5, 2.5) : ritmo, aplazado: sin(ap, 'tierra') }, hecho: { que: 'riego', respuesta: respuesta || 'seca' } };
+      return { cambios: { ultimo_riego: hoy, secas: secas >= 3 ? 0 : secas, ritmo: secas >= 3 ? acotar(+(ritmo * 0.93).toFixed(2), 0.5, 2.5) : ritmo, aplazado: planDe(planta)?.regada && !ap.cura ? { ...sin(ap, 'tierra', 'pasos'), cura: hoy, mirada: sumar(hoy, 7) } : sin(ap, 'tierra') }, hecho: { que: 'riego', respuesta: respuesta || 'seca' } };
     }
     case 'humeda': {
       const dias = diasParaMirar(planta, { especie, zona, cp, fecha: hoy });
@@ -155,11 +160,13 @@ export function responder(planta, que, { hoy, respuesta, motivo, especie, zona, 
     case 'frio': return { cambios: { aplazado: { ...ap, frio: `${Number(hoy.slice(0, 4)) + (mesDe(hoy) >= 11 ? 1 : 0)}-11-01` } }, hecho: { que } };
     case 'mirada': {
       const estado = { bien: 'bien', regular: 'vigilar', mal: 'riesgo' }[respuesta];
-      return { cambios: { ultima_mirada: hoy, estado, motivo: estado === 'bien' ? null : (motivo || null), aplazado: estado === 'bien' ? sin(ap, 'mirada') : { ...ap, mirada: sumar(hoy, 7) } }, hecho: { que, respuesta } };
+      return { cambios: { ultima_mirada: hoy, estado, motivo: estado === 'bien' ? null : (motivo || planta.motivo || null), aplazado: estado === 'bien' ? sin(ap, 'mirada', 'cura', 'pasos') : { ...sin(ap, 'cura', 'pasos'), mirada: sumar(hoy, 7) } }, hecho: { que, respuesta } };
     }
-    case 'sintoma': return { cambios: { estado: planta.estado === 'riesgo' ? 'riesgo' : 'vigilar', motivo: (motivo || '').slice(0, 200) || null, aplazado: { ...ap, mirada: sumar(hoy, 7) } }, hecho: { que, respuesta } };
+    case 'sintoma': return { cambios: { estado: planta.estado === 'riesgo' ? 'riesgo' : 'vigilar', motivo: (motivo || '').slice(0, 200) || null, aplazado: { ...sin(ap, 'cura', 'pasos'), mirada: sumar(hoy, 7) } }, hecho: { que, respuesta } };
+    // Ha hecho lo recomendado: deja de estar en naranja y en una semana se le pregunta cómo sigue.
+    case 'cura': return { cambios: { aplazado: { ...sin(ap, 'pasos'), cura: hoy, mirada: sumar(hoy, 7) } }, hecho: { que: 'sintoma', respuesta: 'hecho' } };
     case 'sitio': return { cambios: { zona_id: respuesta, aplazado: planta.zona_id ? { ...sin(ap, 'tierra', 'frio'), mirada: sumar(hoy, 7) } : ap }, hecho: planta.zona_id ? { que } : null };
-    case 'luego': return { cambios: { aplazado: { ...ap, [motivo]: sumar(hoy, { frio: 3, mirada: 7 }[motivo] || 14) } }, hecho: null };
+    case 'luego': return { cambios: { aplazado: { ...ap, [motivo]: sumar(hoy, { frio: 3, mirada: 7, pasos: 2 }[motivo] || 14) } }, hecho: null };
     case 'baja': return { cambios: { baja_el: hoy, baja_por: respuesta }, hecho: { que, respuesta } };
     default: throw new Error(`No sé qué es «${que}»`);
   }
