@@ -7,7 +7,7 @@ import { hayFotos, textoSaldo } from '../lib/fotos-ia';
 import { enlaceWhatsApp } from '../lib/contacto';
 import { prepararFoto } from '../lib/foto';
 import { consultarIA } from '../lib/ia';
-import { NO_GUARDADO } from '../lib/useSelva';
+import { porQue } from '../lib/useSelva';
 import { Op, PideCP } from './MisPlantas';
 import Remedios from './Remedios';
 
@@ -51,12 +51,12 @@ export function Guia({ s, planta, listo, verProducto }) {
   async function resolver(o) {
     setOp(o); setDicho(''); setFallo('');
     if (!planta || o.leve) return;
-    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho(`Apuntado en su ficha. Mira cómo sigue ${cuando(sumar(s.hoy, 7), s.hoy)}.`); } catch { setFallo('No se ha podido apuntar en su ficha.'); }
+    try { await s.responder(planta, 'sintoma', { respuesta: `${sin.id}-${o.id}`, motivo: o.causa }); setDicho(`Apuntado en su ficha. Mira cómo sigue ${cuando(sumar(s.hoy, 7), s.hoy)}.`); } catch (e) { setFallo(e.aviso || 'No se ha podido apuntar en su ficha.'); }
   }
-  async function regada() { try { await s.responder(planta, 'riego', {}); setDicho('Regada. Apuntado en su ficha.'); setOp({ ...op, regada: false }); } catch { setFallo(NO_GUARDADO); } }
+  async function regada() { try { await s.responder(planta, 'riego', {}); setDicho('Regada. Apuntado en su ficha.'); setOp({ ...op, regada: false }); } catch (e) { setFallo(porQue(e)); } }
   const whatsapp = enlaceWhatsApp(`Hola, Selva Garden. Mi planta${planta ? ` (${planta.nombre})` : ''}: ${sin?.texto || 'no sé qué le pasa'}. ¿Me ayudáis?`);
   const bloqueFoto = (
-    <ConsultaFoto s={s} ruta="/api/diagnose" boton="Analizar esta planta" pensando="Mirando tu planta…" titulo="Lo que vemos en la foto" alTener={(t) => planta && apuntarFoto(planta, t)} salida={whatsapp && <a className="principal" href={whatsapp} target="_blank" rel="noopener noreferrer">Preguntar a la tienda</a>}
+    <ConsultaFoto s={s} ruta="/api/diagnose" boton="Analizar esta planta" pensando="Mirando tu planta…" titulo="Lo que vemos en la foto" alTener={(t) => planta && apuntarFoto(planta, t, s.yo)} salida={whatsapp && <a className="principal" href={whatsapp} target="_blank" rel="noopener noreferrer">Preguntar a la tienda</a>}
       despues={(necesita) => <Remedios s={s} planta={planta} necesita={necesita} verProducto={verProducto}/>}/>
   );
 

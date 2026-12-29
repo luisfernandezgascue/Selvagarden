@@ -493,3 +493,15 @@ a { text-decoration: none; }
 .mp-remedio .poner { flex-shrink: 0; min-height: 44px; padding: 0 14px; background: var(--c-green-dark); color: #fff; border: 1px solid var(--c-green-dark); border-radius: 99px; font-size: 15px; font-weight: 600; } .mp-remedio .poner.ya { background: #fff; color: var(--c-green-dark); }
 @media (prefers-reduced-motion: reduce) { .mp-tarea { animation: none; } }
 @media (max-width: 350px) { .mp { padding-inline: 14px; } .mp h1 { font-size: 27px; } .mp-ayudas button { font-size: 14px; } }
+
+/* ============ CASA COMPARTIDA ============ */
+.casa-gente { list-style: none; background: #fff; border-radius: 18px; padding: 4px 14px; margin-top: 16px; }
+.casa-gente li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--c-line); } .casa-gente li:last-child { border-bottom: none; }
+.casa-gente i { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--c-green-light); color: var(--c-green-dark); font: 600 20px/1 var(--font-serif); }
+.casa-gente span { flex: 1; min-width: 0; } .casa-gente b { display: block; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; } .casa-gente small { font-size: 15px; color: var(--c-gray); }
+.casa-gente button { min-height: 44px; padding: 0 14px; background: none; border: none; color: var(--c-green-dark); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.casa-codigo { margin: 18px 0; padding: 22px 10px; background: #fff; border-radius: 22px; text-align: center; font: 600 44px/1 var(--font-sans); letter-spacing: 0.1em; color: var(--c-green-dark); font-variant-numeric: tabular-nums; }
+.dis .casa-enlace { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.mp-cp input.casa-escribir { font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase; }
+.casa-dos { margin-top: 16px; } .casa-dos > div { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 12px; background: #fff; border-radius: 18px; }
+.mp-vacia .suave { margin-top: 6px; }

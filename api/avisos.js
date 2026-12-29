@@ -8,6 +8,8 @@ export const config = { maxDuration: 60 };
 const TANDA = 500;
 const WEB = 'https://selvagarden.vercel.app';
 const conectar = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+const POR_PAGINA = 1000; // Supabase no da más de mil filas por consulta
+const todas = async (pedir) => { const r = []; for (let d = 0; ; d += POR_PAGINA) { const x = await leer(pedir().order('id').range(d, d + POR_PAGINA - 1)); r.push(...x); if (x.length < POR_PAGINA) return r; } };
 const leer = async (consulta) => { const { data, error } = await consulta; if (error) throw new Error(error.message); return data || []; };
 
 /** La pareja de claves. Si no existe, se crea aquí mismo y se guarda donde solo llega el servidor. */
@@ -40,13 +42,17 @@ async function pasada(db, enviar, ahora) {
     const quedan = moviles.length === TANDA; if (quedan) moviles = moviles.filter((m) => m.customer_id !== moviles.at(-1).customer_id);
     desde += moviles.length;
     const ids = [...new Set(moviles.map((m) => m.customer_id))]; if (!ids.length) break;
-    const [clientes, plantas, zonas] = await Promise.all([
-      leer(db.from('customers').select('id, codigo_postal').in('id', ids)), leer(db.from('plantas_cliente').select('*').in('customer_id', ids).is('baja_el', null).limit(20000)), leer(db.from('zonas_cliente').select('*').in('customer_id', ids).limit(20000)),
+    // Las plantas son de la casa: quien la comparte recibe lo que toca en toda ella, venga de quien venga.
+    const viven = await leer(db.from('casa_miembros').select('customer_id, casa_id').in('customer_id', ids)); const suCasa = [...new Set(viven.map((v) => v.casa_id))];
+    const [clientes, casas, plantas, zonas] = await Promise.all([
+      leer(db.from('customers').select('id, codigo_postal').in('id', ids)), leer(db.from('casas').select('id, codigo_postal').in('id', suCasa)),
+      todas(() => db.from('plantas_cliente').select('*').in('casa_id', suCasa).is('baja_el', null)), todas(() => db.from('zonas_cliente').select('*').in('casa_id', suCasa)),
     ]);
     for (const id of ids) {
       total.personas++;
-      const suyo = (x) => x.customer_id === id; const cp = clientes.find((c) => c.id === id)?.codigo_postal;
-      const texto = textoAviso(tareasDeHoy({ plantas: plantas.filter(suyo), zonas: zonas.filter(suyo), especies, cp, hoy }).filter((t) => t.tipo !== 'sitio'));
+      const suyo = (x) => x.customer_id === id; const casa = viven.find(suyo)?.casa_id; const deCasa = (x) => x.casa_id === casa;
+      const cp = casas.find((k) => k.id === casa)?.codigo_postal || clientes.find((c) => c.id === id)?.codigo_postal;
+      const texto = textoAviso(tareasDeHoy({ plantas: plantas.filter(deCasa), zonas: zonas.filter(deCasa), especies, cp, hoy }).filter((t) => t.tipo !== 'sitio'));
       if (!texto) continue;
       const { data: toca, error } = await db.rpc('reservar_aviso', { cliente: id, hoy });
       if (error) { console.error('[avisos] reservar:', error.message); continue; }

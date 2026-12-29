@@ -4,7 +4,7 @@ import { fotoProducto, siFalla } from '../lib/foto-producto';
 import { nombreProducto } from '../lib/producto';
 import { DIAS_FLORES, buscarEspecies, cuando, cuantasNecesitan, cpValido, provinciaDe, sumar } from '../lib/cuidados';
 import { historia } from '../lib/plantas';
-import { NO_GUARDADO } from '../lib/useSelva';
+import { NO_GUARDADO, porQue } from '../lib/useSelva';
 import { useCustomer } from '../context/CustomerContext';
 import { puedeAvisos } from '../lib/avisos';
 import { useAvisos } from './Avisos';
@@ -36,14 +36,15 @@ export function Hoy({ s, ir, children }) {
   const [seguir, setSeguir] = useState(false);
   const contar = (n) => { setCuenta(n); guardado.poner('selva_hoy', { dia: s.hoy, n }); };
 
+  const noSale = (e, planta) => { setHecho(e.adelantado ? { texto: `${planta.nombre}. ${e.aviso}` } : null); if (!e.adelantado) setFallo(porQue(e)); }; // que otro se adelante no es un error
   async function hacer(que, planta, datos, texto) {
     if (ocupado) return; setOcupado(true); setFallo('');
     try {
       const r = await s.responder(planta, que, datos);
       if (que !== 'sitio') contar(cuenta + 1);
-      setHecho({ texto: texto(r.planta), deshacer: async () => { try { await r.deshacer(); if (que !== 'sitio') contar(Math.max(0, cuenta)); setHecho(null); } catch { setFallo(NO_GUARDADO); } } });
+      setHecho({ texto: texto(r.planta), deshacer: async () => { try { await r.deshacer(); if (que !== 'sitio') contar(Math.max(0, cuenta)); setHecho(null); } catch (e) { noSale(e, planta); } } });
       return r.planta;
-    } catch (e) { console.error('[hoy]', e.message); setFallo(NO_GUARDADO); } finally { setOcupado(false); }
+    } catch (e) { console.error('[hoy]', e.message); noSale(e, planta); } finally { setOcupado(false); }
   }
   async function pulsar(t, que) {
     const { planta } = t; const n = planta.nombre; const mirar = (p) => s.proximo(p).texto.replace('Mirar la tierra', 'Volvemos a mirar');
@@ -56,6 +57,7 @@ export function Hoy({ s, ir, children }) {
     return hacer(que, planta, {}, (p) => ({ riego: `${n}: regada. ${mirar(p)}.`, humeda: `${n}: mejor esperar. ${mirar(p)}.`, abono: `${n}: abonada.`, frio: `${n}: protegida.`, maceta_no: `${n}: no le hace falta. No compres nada.` })[que]);
   }
 
+  const otros = s.plantas.filter((p) => s.otroHoy(p));
   const preparar = s.tareas.filter((t) => t.tipo === 'sitio'); const resto = s.tareas.filter((t) => t.tipo !== 'sitio');
   const queda = seguir ? resto : resto.slice(0, Math.max(0, POR_DIA - cuenta));
   const t = preparar[0] || queda[0]; const total = preparar.length || cuantasNecesitan(resto); // el mismo número que sale en «Tus plantas»
@@ -63,7 +65,8 @@ export function Hoy({ s, ir, children }) {
 
   return (
     <section className="mp-hoy" aria-label="Lo que toca hoy">
-      {hecho && <p className="mp-hecho" role="status"><span>{hecho.texto}</span><button onClick={hecho.deshacer}>Deshacer</button></p>}
+      {!hecho && !fallo && otros.length > 0 && <p className="mp-hecho"><span>{otros.length > 2 ? `Hoy ya se han cuidado ${otros.length} plantas en casa.` : otros.map((p) => `${p.nombre}: ${s.otroHoy(p)}.`).join(' ')}</span></p>}
+      {hecho && <p className="mp-hecho" role="status"><span>{hecho.texto}</span>{hecho.deshacer && <button onClick={hecho.deshacer}>Deshacer</button>}</p>}
       {fallo && <p className="dis-error" role="alert">{fallo}</p>}
       {t ? (
         <div className="mp-tarea" key={t.id}>
@@ -115,7 +118,7 @@ function OfreceAvisos({ s, luego }) {
 export function PideCP({ s, texto = 'Con tu código postal sabemos cuándo puede helar en tu zona.', siempre = false, alGuardar }) {
   const [v, setV] = useState(''); const [fallo, setFallo] = useState(''); const [ocupado, setOcupado] = useState(false);
   const [oculto, setOculto] = useState(() => (guardado.leer('selva_cp_luego') || '') > s.hoy);
-  if (s.cp || (!siempre && (oculto || !s.zonas.length))) return null;
+  if (siempre ? s.suCP : s.cp || oculto || !s.zonas.length) return null; // para el frío vale el de la casa; para las fotos con IA, el de cada uno
   async function enviar(e) {
     e.preventDefault(); if (!cpValido(v)) { setFallo('Son cinco números, por ejemplo 31195.'); return; }
     setOcupado(true);
@@ -145,7 +148,7 @@ export function Lista({ s, ir }) {
             <button key={p.id} className={pide ? 'atencion' : ''} onClick={() => ir('ficha', { plantaId: p.id })}>
               {pide?.hoy && <em>Hoy</em>}<Foto s={s} planta={p}/>
               <b>{p.nombre}{p.unidades > 1 && ` (${p.unidades})`}</b>
-              <small>{pide ? pide.texto : s.proximo(p).texto}</small>
+              <small>{pide ? pide.texto : s.otroHoy(p) || s.proximo(p).texto}</small>
             </button>); })}</div>
         </div>
       ))}
@@ -181,7 +184,7 @@ export function DondeVive({ s, planta, listo }) {
   const ofrecer = (lista, fuera) => lista.filter((n) => !usado(n) || VARIOS.includes(n)).map((n) => <button key={n} onClick={() => setZ({ nombre: libre(n), fuera })}>{usado(n) ? `Otro ${n.toLowerCase()}` : n}</button>);
   async function guardar(zona) {
     if (ocupado) return; setOcupado(true); setFallo('');
-    try { const id = zona.id || (await s.nuevaZona(zona)).id; if (planta) await s.responder(planta, 'sitio', { respuesta: id }); listo(); } catch (e) { console.error('[zona]', e.message); setFallo(NO_GUARDADO); setOcupado(false); }
+    try { const id = zona.id || (await s.nuevaZona(zona)).id; if (planta) await s.responder(planta, 'sitio', { respuesta: id }); listo(); } catch (e) { console.error('[zona]', e.message); setFallo(porQue(e)); setOcupado(false); }
   }
   const aviso = fallo && <p className="dis-error" role="alert" style={{ marginTop: 12 }}>{fallo}</p>;
   if (!z) return (
@@ -275,7 +278,8 @@ export function Ficha({ s, planta, ir }) {
   useEffect(() => { let vivo = true; historia(planta.id).then((h) => vivo && setPasado(h)); return () => { vivo = false; }; }, [planta]);
   const { especie, zona } = s.contexto(planta); const e = s.estado(planta); const px = s.proximo(planta); const sitio = s.sitio(planta);
   const toca = px.tipo === 'tierra' && px.dia <= s.hoy; const regada = (p) => `Regada. ${s.proximo(p).texto}.`;
-  async function hacer(que, texto) { if (ocupado) return; setOcupado(true); setFallo(''); try { const r = await s.responder(planta, que, {}); setDicho({ texto: texto(r.planta), deshacer: async () => { try { await r.deshacer(); setDicho(null); } catch { setFallo(NO_GUARDADO); } } }); } catch { setFallo(NO_GUARDADO); } finally { setOcupado(false); } }
+  const noSale = (e) => { setDicho(e.adelantado ? { texto: e.aviso } : null); if (!e.adelantado) setFallo(porQue(e)); };
+  async function hacer(que, texto) { if (ocupado) return; setOcupado(true); setFallo(''); try { const r = await s.responder(planta, que, {}); setDicho({ texto: texto(r.planta), deshacer: async () => { try { await r.deshacer(); setDicho(null); } catch (e) { noSale(e); } } }); } catch (e) { noSale(e); } finally { setOcupado(false); } }
   async function retratar(ev) { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; setOcupado(true); setFallo(''); try { await s.ponerFoto(planta, f); } catch (e2) { console.error('[foto]', e2.message); setFallo('No se ha podido guardar la foto. Prueba con otra.'); } finally { setOcupado(false); } }
   async function renombrar(ev) { ev.preventDefault(); if (!editando.trim()) return; try { await s.editarPlanta(planta.id, { nombre: editando.trim() }); setEditando(null); } catch { setFallo(NO_GUARDADO); } }
   return (
@@ -286,7 +290,8 @@ export function Ficha({ s, planta, ir }) {
         : <form className="mp-cp" onSubmit={renombrar}><label htmlFor="nom">Nombre</label><div><input id="nom" autoFocus maxLength={80} value={editando} onChange={(x) => setEditando(x.target.value)}/><button>Guardar</button></div></form>}
       {especie && especie.nombre !== planta.nombre && <p className="ayuda" style={{ marginTop: 2 }}>{especie.nombre}</p>}
       {fallo && <p className="dis-error" role="alert">{fallo}</p>}
-      {dicho && <p className="mp-hecho" role="status"><span>{dicho.texto}</span><button onClick={dicho.deshacer}>Deshacer</button></p>}
+      {dicho && <p className="mp-hecho" role="status"><span>{dicho.texto}</span>{dicho.deshacer && <button onClick={dicho.deshacer}>Deshacer</button>}</p>}
+      {s.otroHoy(planta) && !dicho && <p className="mp-hecho"><span>{s.otroHoy(planta)}.</span></p>}
       <button className="mp-fila" onClick={() => ir('sitio', { plantaId: planta.id })}><span><small>Vive en</small>{zona ? zona.nombre : 'Dinos dónde'}</span><em>{zona ? 'Cambiar' : 'Elegir'}</em></button>
       {sitio && <p className="dis-aviso">{sitio}</p>}
       {zona && !(toca && e.nivel === 'bien') && <div className={`mp-estado ${e.nivel}`}><p><small>{e.nivel === 'bien' ? 'Va bien' : e.nivel === 'vigilar' ? 'A vigilar' : 'En riesgo'}</small>{e.nivel === 'bien' ? px.texto : e.motivo}</p></div>}
@@ -298,7 +303,7 @@ export function Ficha({ s, planta, ir }) {
         <Op icono="🌱" disabled={ocupado} onClick={() => hacer('abono', () => 'Abonada. Apuntado.')}>La he abonado</Op>
       </div>
       {especie && <><h2>Lo que le gusta</h2><LoQueLeGusta e={especie}/></>}
-      {pasado.length > 0 && <><h2>Lo último</h2><ul className="mp-historia">{pasado.slice(0, 6).map((h) => <li key={h.id}><span>{textoHecho(h)}</span><small>{cuando(h.dia, s.hoy) === 'hoy' && h.dia === s.hoy ? 'hoy' : new Date(`${h.dia}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small></li>)}</ul></>}
+      {pasado.length > 0 && <><h2>Lo último</h2><ul className="mp-historia">{pasado.slice(0, 6).map((h) => <li key={h.id}><span>{textoHecho(h)}{s.nombreDe(h.customer_id) && ` · ${s.nombreDe(h.customer_id)}`}</span><small>{cuando(h.dia, s.hoy) === 'hoy' && h.dia === s.hoy ? 'hoy' : new Date(`${h.dia}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small></li>)}</ul></>}
       <button className="suave" style={{ marginTop: 20 }} onClick={() => ir('baja', { plantaId: planta.id })}>Ya no la tengo</button>
     </>
   );
@@ -307,7 +312,7 @@ export function Ficha({ s, planta, ir }) {
 const PARA_MACETA = ['maceta', 'tierra'];
 export function CambioMaceta({ s, planta, listo, tienda, verProducto }) {
   const [fallo, setFallo] = useState('');
-  const poner = async (respuesta) => { try { await s.responder(planta, 'maceta', { respuesta }); listo(); } catch { setFallo(NO_GUARDADO); } };
+  const poner = async (respuesta) => { try { await s.responder(planta, 'maceta', { respuesta }); listo(); } catch (e) { setFallo(porQue(e)); } };
   return (
     <>
       <h1>Cambio de maceta</h1><p className="ayuda">Elige una solo un poco más ancha: de dos a cuatro centímetros más. Pon tierra nueva y riégala al terminar.</p>{fallo && <p className="dis-error" role="alert">{fallo}</p>}
@@ -321,10 +326,10 @@ export function CambioMaceta({ s, planta, listo, tienda, verProducto }) {
 
 export function Baja({ s, planta, listo }) {
   const [fallo, setFallo] = useState('');
-  const poner = async (respuesta) => { try { await s.responder(planta, 'baja', { respuesta }); listo(); } catch { setFallo(NO_GUARDADO); } };
+  const poner = async (respuesta) => { try { await s.responder(planta, 'baja', { respuesta }); listo(); } catch (e) { setFallo(porQue(e)); } };
   return (
     <>
-      <h1>¿Qué ha pasado?</h1><p className="ayuda">Quitamos {planta.nombre} de tu lista. Contarlo nos ayuda a aconsejar mejor.</p>{fallo && <p className="dis-error" role="alert">{fallo}</p>}
+      <h1>¿Qué ha pasado?</h1><p className="ayuda">Quitamos {planta.nombre} de {s.compartida ? 'la lista de casa' : 'tu lista'}. Contarlo nos ayuda a aconsejar mejor.</p>{fallo && <p className="dis-error" role="alert">{fallo}</p>}
       <div className="mp-ops"><Op icono="🥀" onClick={() => poner('muerta')}>Se ha muerto</Op><Op icono="🎁" onClick={() => poner('regalada')}>La he regalado</Op><Op icono="👋" onClick={() => poner('otra')}>Otra cosa</Op></div>
     </>
   );

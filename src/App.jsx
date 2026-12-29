@@ -19,8 +19,12 @@ import FotosIA from './screens/FotosIA';
 import Avisos from './screens/Avisos';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
+import { guardarInvitacion, olvidarInvitacion, verInvitacion } from './lib/casa-datos';
 
 guardarProductoPendiente();
+// Invitación a una casa (/#casa=CÓDIGO): se guarda, porque antes puede haber que crear la cuenta.
+const recogerInvitacion = () => { if (!guardarInvitacion(localStorage, window.location.hash)) return false; window.history.replaceState(null, '', '/'); return true; };
+recogerInvitacion();
 // Si se abre tocando un aviso, se entra directamente en Mi Selva.
 const DESDE_AVISO = new URLSearchParams(window.location.search).get('ir') === 'selva';
 if (DESDE_AVISO) window.history.replaceState(null, '', '/');
@@ -110,6 +114,17 @@ function AppInner() {
     if (id) fetchProductsByIds([id]).then(([p]) => { if (p) { setSelectedProduct(p); setView('product'); } });
   }, [view, customer?.id]);
 
+  // Invitación a una casa, una vez dentro. Se enseña una sola vez; el código a mano sigue sirviendo.
+  useEffect(() => {
+    const ir = () => {
+      const codigo = view === 'main' && customer?.id && verInvitacion(localStorage); if (!codigo) return;
+      olvidarInvitacion(localStorage); setEncima(null); setCartOpen(false); setFavOpen(false); setTab('selva'); setDestino({ id: 'entrar', codigo }); setToque((n) => n + 1);
+    };
+    ir();
+    const oir = () => { if (recogerInvitacion()) ir(); }; // el enlace, con la app ya abierta
+    window.addEventListener('hashchange', oir); return () => window.removeEventListener('hashchange', oir);
+  }, [view, customer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!authChecked) return <LoadingScreen/>;
 
   const goTab = (t, dentro = null) => { setVolverAFavoritos(false); setView('main'); setTab(t); setDestino(dentro); };
@@ -124,7 +139,7 @@ function AppInner() {
   );
 
   let content;
-  if      (view === 'onboard1')      content = <OnboardWelcome onNext={() => setView('onboard2')} onLogin={() => setView('onboard-login')}/>;
+  if      (view === 'onboard1')      content = <OnboardWelcome invitado={Boolean(verInvitacion(localStorage))} onNext={() => setView('onboard2')} onLogin={() => setView('onboard-login')}/>;
   else if (view === 'onboard2')      content = <OnboardSignup onBack={() => setView('onboard1')}/>;
   else if (view === 'onboard-login') content = <OnboardLogin onBack={() => setView('onboard1')}/>;
   else if (view === 'onboard3')      content = <OnboardCardReady customer={customer} onNext={() => setView('main')}/>;

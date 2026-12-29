@@ -59,7 +59,7 @@ function ErrorMsg({ msg }) {
 }
 
 // ── Welcome ──────────────────────────────────────────────────────
-export function OnboardWelcome({ onNext, onLogin }) {
+export function OnboardWelcome({ onNext, onLogin, invitado }) {
   return (
     <Phone>
       <div style={{ position: 'absolute', inset: 0, zIndex: 1, minHeight: 'var(--alto)' }}>
@@ -86,7 +86,7 @@ export function OnboardWelcome({ onNext, onLogin }) {
               <span style={{ fontStyle: 'italic', fontWeight: 400 }}>Selva</span> Garden
             </h1>
             <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5, maxWidth: 280 }}>
-              Cultiva lo que amas. Plantas, flores y macetas elegidas con criterio.
+              {invitado ? 'Te han invitado a cuidar las plantas de una casa. Crea tu cuenta, o entra con la tuya, y te llevamos.' : 'Cultiva lo que amas. Plantas, flores y macetas elegidas con criterio.'}
             </p>
           </div>
 
@@ -155,7 +155,7 @@ export function OnboardSignup({ onBack, onSignedUp }) {
       // If no confirmation needed, onAuthStateChange in App.jsx handles navigation automatically
     } catch (e) {
       console.error('[signUpWithEmail error]', e);
-      setError(e.message);
+      setError(/already registered/i.test(e.message) ? 'Ya hay una cuenta con ese correo. Entra con ella.' : 'No se ha podido crear la cuenta. Prueba con Google o inténtalo más tarde.');
     } finally {
       setLoading(false);
     }
@@ -248,7 +248,7 @@ export function OnboardLogin({ onBack }) {
       console.error('[signInWithEmail error]', e);
       setError(e.message === 'Invalid login credentials'
         ? 'Correo o contraseña incorrectos.'
-        : e.message);
+        : e.message === 'Email not confirmed' ? 'Falta confirmar tu correo: abre el enlace que te enviamos al crear la cuenta.' : 'No se ha podido entrar. Prueba otra vez en unos minutos.');
       setLoading(false);
     }
   }

@@ -15,18 +15,19 @@ test('el aviso dice lo que hay que hacer, junta las plantas y no insiste si no h
 });
 
 const ESPECIE = { slug: 'monstera', nombre: 'Monstera', luz: ['media'], frio: 'interior', agua: 'media', mirar_invierno: 14, mirar_verano: 7 };
-const planta = (id, x = {}) => ({ id, customer_id: `c${id[0]}`, nombre: `Planta ${id}`, especie: 'monstera', zona_id: `z${id[0]}`, maceta: 'mediana', ritmo: 1, estado: 'bien', aplazado: {}, desde: '2026-12-01', ultimo_riego: '2026-12-01', ultima_mirada: '2026-12-20', compra: 'x', ...x });
+const planta = (id, x = {}) => ({ id, customer_id: `c${id[0]}`, casa_id: `k${id[0]}`, nombre: `Planta ${id}`, especie: 'monstera', zona_id: `z${id[0]}`, maceta: 'mediana', ritmo: 1, estado: 'bien', aplazado: {}, desde: '2026-12-01', ultimo_riego: '2026-12-01', ultima_mirada: '2026-12-20', compra: 'x', ...x });
 /** Supabase de mentira: 1 tiene dos móviles y algo que hacer; 2 no tiene nada que hacer; 3 ya fue avisado; 4 solo tiene una planta sin sitio. */
 function base() {
   const borrados = []; const claves = []; const reservas = [];
   const tablas = {
     especies: [ESPECIE], claves_servidor: claves,
     push_subscriptions: [['m1', 'c1'], ['m2', 'c1'], ['m3', 'c2'], ['m4', 'c3'], ['m5', 'c4']].map(([id, customer_id]) => ({ id, customer_id, endpoint: `https://web.push.apple.com/${id}`, p256dh: 'p', auth_key: 'a' })),
-    customers: ['c1', 'c2', 'c3', 'c4'].map((id) => ({ id, codigo_postal: '31001' })), zonas_cliente: ['1', '2', '3'].map((n) => ({ id: `z${n}`, customer_id: `c${n}`, fuera: false, luz: 'media' })),
+    customers: ['c1', 'c2', 'c3', 'c4'].map((id) => ({ id, codigo_postal: '31001' })), zonas_cliente: ['1', '2', '3'].map((n) => ({ id: `z${n}`, customer_id: `c${n}`, casa_id: `k${n}`, fuera: false, luz: 'media' })),
+    casa_miembros: ['1', '2', '3', '4'].map((n) => ({ customer_id: `c${n}`, casa_id: `k${n}` })), casas: ['1', '2', '3', '4'].map((n) => ({ id: `k${n}`, codigo_postal: '31001' })),
     plantas_cliente: [planta('1a'), planta('1b'), planta('2a', { ultimo_riego: '2026-12-26' }), planta('3a'), planta('4a', { zona_id: null })],
   };
   return {
-    borrados, claves, reservas,
+    borrados, claves, reservas, tablas,
     auth: { getUser: async (t) => (t === 'buena' ? { data: { user: { id: 'u1' } } } : { data: { user: null } }) },
     async rpc(f, a) { if (f === 'reservar_prueba') return { data: a.quien === 'u1' ? 'c1' : null }; reservas.push(a.cliente); return { data: a.cliente !== 'c3' }; },
     from(t) {
@@ -77,6 +78,19 @@ test('naranja: solo la planta que pide algo, y siempre dice qué', () => {
 
 test('el aviso cuenta todas las plantas que piden algo hoy, igual que la app', async () => {
   const db = base(); const de = db.from; const cinco = ['1a', '1b', '1c', '1d', '1e'].map((id) => planta(id));
-  db.from = (t) => { if (t !== 'plantas_cliente') return de(t); const q = { select: () => q, in: () => q, is: () => q, limit: () => q, then: (si) => si({ data: cinco }) }; return q; };
+  db.from = (t) => { if (t !== 'plantas_cliente') return de(t); const q = { select: () => q, in: () => q, is: () => q, order: () => q, range: () => q, then: (si) => si({ data: cinco }) }; return q; };
   const { enviados } = await llamar(db, { method: 'GET' }); assert.equal(enviados[0][1].titulo, 'Hoy, 5 plantas te necesitan'); assert.equal(enviados[0][1].n, 5); assert.match(enviados[0][1].cuerpo, /Planta 1a, Planta 1b y 3 más/);
+});
+
+test('en una casa compartida, cada uno recibe lo que toca en toda la casa, y nada de otras casas', async () => {
+  const db = base(); db.tablas.casa_miembros.find((m) => m.customer_id === 'c2').casa_id = 'k1'; // la persona 2 vive con la 1
+  const { enviados } = await llamar(db, { method: 'GET' });
+  assert.deepEqual(enviados.map(([id]) => id), ['m1', 'm2', 'm3']); assert.deepEqual(enviados[2][1], enviados[0][1]); assert.equal(enviados[2][1].n, 2);
+  db.tablas.plantas_cliente.find((p) => p.id === '1a').ultimo_riego = '2026-12-26'; db.tablas.plantas_cliente.find((p) => p.id === '1b').ultimo_riego = '2026-12-26'; // la 1 las riega
+  assert.equal((await llamar(db, { method: 'GET' })).enviados.length, 0); // y a la 2 ya no se le avisa
+});
+
+test('con más de mil plantas no se queda ninguna sin mirar', async () => {
+  const db = base(); db.tablas.plantas_cliente = Array.from({ length: 2300 }, (_, i) => planta(`1-${i}`));
+  assert.equal((await llamar(db, { method: 'GET' })).enviados[0][1].n, 2300);
 });

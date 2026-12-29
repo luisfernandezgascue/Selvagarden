@@ -136,7 +136,7 @@ export default function Home({ onTab, onProduct }) {
   const { customer, storeMode, pendientes, setPendientes } = useCustomer();
   useEffect(() => {
     let vivo = true;
-    if (customer?.id) cargarSelva(customer.id).then((d) => vivo && setPendientes(cuantasNecesitan(tareasDeHoy({ ...d, cp: customer.codigo_postal, hoy: hoyISO() })))).catch(() => {});
+    if (customer?.id) cargarSelva(customer.id).then((d) => vivo && setPendientes(cuantasNecesitan(tareasDeHoy({ ...d, cp: d.casa?.cp || customer.codigo_postal, hoy: hoyISO() })))).catch(() => {});
     return () => { vivo = false; };
   }, [customer?.id, customer?.codigo_postal]); // eslint-disable-line react-hooks/exhaustive-deps
   const [events, setEvents] = useState([]);
