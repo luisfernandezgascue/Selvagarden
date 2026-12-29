@@ -25,21 +25,11 @@ export async function signUpWithEmail(nombre, email, telefono, password) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: nombre } },
+    options: { data: { full_name: nombre, telefono } },
   });
   if (error) throw error;
-
-  const user = data.user;
-
-  const { data: customer, error: custError } = await supabase
-    .from('customers')
-    .insert({ auth_id: user.id, nombre, email, telefono })
-    .select()
-    .single();
-
-  if (custError) throw custError;
-
-  return { customer, needsConfirmation: !data.session };
+  // La ficha de cliente la crea getOrCreateCustomer al entrar: antes de confirmar el correo no hay permiso para guardarla.
+  return { needsConfirmation: !data.session };
 }
 
 export async function signInWithEmail(email, password) {
@@ -71,9 +61,10 @@ export async function getOrCreateCustomer(user) {
       auth_id: user.id,
       nombre: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Cliente',
       email: user.email,
+      telefono: user.user_metadata?.telefono || null,
     });
 
-  if (insertError) throw insertError;
+  if (insertError && insertError.code !== '23505') throw insertError; // 23505: la acaba de crear otra llamada a la vez
 
   const { data: newCustomer, error: selectError } = await supabase
     .from('customers')
