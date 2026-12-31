@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import * as webpush from 'web-push';
 import { hoyISO, tareasDeHoy } from '../src/lib/cuidados.js';
 import { AVISO_PRUEBA, textoAviso } from '../src/lib/aviso-texto.js';
+import { clienteSquare } from './_lib/square.js';
+import { repasarNiveles } from './_lib/niveles-dia.js';
 
 export const config = { maxDuration: 60 };
 const TANDA = 500;
@@ -78,7 +80,8 @@ export function crearAvisos({ db: abrir = conectar, enviar = mandar, ahora = () 
         // Aunque alguien llame a esta dirección, nadie recibe más de un aviso al día ni fuera de horas.
         const hora = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Madrid' }).format(ahora()));
         if (hora < 9 || hora >= 21) return res.status(200).json({ saltada: 'fuera de horas' });
-        const r = await pasada(db, enviar, ahora()); console.log('[avisos]', JSON.stringify(r)); return res.status(200).json({ ok: true });
+        const niveles = await repasarNiveles(db, process.env.SQUARE_ACCESS_TOKEN ? clienteSquare(process.env.SQUARE_ACCESS_TOKEN) : null);
+        const r = await pasada(db, enviar, ahora()); console.log('[avisos]', JSON.stringify({ ...r, niveles })); return res.status(200).json({ ok: true });
       }
       if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
       const token = /^Bearer (.+)$/.exec(req.headers?.authorization || '')?.[1];

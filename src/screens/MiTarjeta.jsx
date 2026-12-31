@@ -3,7 +3,8 @@ import QRCodeLib from 'qrcode';
 import { Phone, TabBar, SectionHeader } from '../components';
 import { Icon } from '../icons';
 import { useCustomer, nivelInfo, levelProgress } from '../context/CustomerContext';
-import { fetchLoyaltyTransactions } from '../lib/db';
+import { fetchLoyaltyTransactions, fetchOrders } from '../lib/db';
+import { mantieneNivel } from '../lib/doce-meses';
 import { isAdmin } from '../lib/admin';
 import { euros } from '../lib/precio';
 
@@ -157,6 +158,7 @@ export default function MiTarjeta({ onTab }) {
   const { customer, storeMode } = useCustomer();
   const [transactions, setTransactions] = useState([]);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [pedidos, setPedidos] = useState([]);
 
   const nombre = customer?.nombre || 'Mi Tarjeta';
   const nivel = customer?.nivel_lealtad || 'sin_nivel';
@@ -165,12 +167,13 @@ export default function MiTarjeta({ onTab }) {
   const numeroSocio = customer?.numero_socio || customer?.qr_code || null;
   const info = nivelInfo(nivel);
   const prog = levelProgress(consumo);
+  const mantiene = mantieneNivel(pedidos, nivel);
   const joinDate = customer?.created_at
     ? new Date(customer.created_at).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })
     : 'Recientemente';
 
   useEffect(() => {
-    if (customer?.id) fetchLoyaltyTransactions(customer.id).then(setTransactions);
+    if (customer?.id) { fetchLoyaltyTransactions(customer.id).then(setTransactions); fetchOrders(customer.id).then(setPedidos); }
   }, [customer?.id]);
 
   const benefits = [info.descuento > 0 && `${info.descuento}% descuento en toda la tienda`, ...(BENEFITS[nivel] || BENEFITS.sin_nivel)].filter(Boolean).map(b =>
@@ -230,7 +233,7 @@ export default function MiTarjeta({ onTab }) {
               <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>= {euros(puntos / 10)} en crédito</p>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 4 }}>Consumo</p>
+              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 4 }}>En 12 meses</p>
               <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600 }}>{euros(consumo)}</p>
             </div>
           </div>
@@ -244,6 +247,12 @@ export default function MiTarjeta({ onTab }) {
               : <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>¡Nivel máximo!</span>
             }
           </div>
+          {mantiene && (
+            <p style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.2)', fontSize: 14, lineHeight: 1.45, color: '#fff' }}>
+              Tienes {info.label} hasta el {new Date(`${mantiene.hasta}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.
+              {mantiene.dias <= 30 && ` Con ${euros(mantiene.falta)} más antes de ese día, lo conservas.`}
+            </p>
+          )}
         </div>
 
         <SectionHeader title="Beneficios activos"/>

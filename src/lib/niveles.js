@@ -1,5 +1,5 @@
 // Los niveles del club: desde qué consumo y con qué descuento. Es el único sitio de la app donde se cambian.
-// La base de datos tiene los suyos: el descuento en «descuento_de_nivel» y los umbrales en «update_nivel_lealtad». Han de coincidir.
+// La base de datos tiene los suyos: el descuento en «descuento_de_nivel» y los umbrales en «nivel_por_consumo». Han de coincidir.
 export const NIVELES = {
   sin_nivel:  { label: 'Sin nivel',  emoji: '',   descuento: 0, desde: 0,    color: '#888' },
   alhambra:   { label: 'Alhambra',   emoji: '🥉', descuento: 3, desde: 200,  color: '#A0785A' },

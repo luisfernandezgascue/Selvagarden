@@ -73,7 +73,7 @@ async function registrarDevolucion({ pago, supabase, sq }) {
 }
 
 /** El nivel, a la vista en la ficha del cliente en la caja. */
-async function ponerNota(sq, cliente, { nivel, socio }) {
+export async function ponerNota(sq, cliente, { nivel, socio }) {
   if (!cliente || !nivel) return;
   const note = [nivel.toUpperCase(), textoDescuento(nivel), socio].filter(Boolean).join(' · ');
   await sq('PUT', `/customers/${cliente}`, { note }).catch((e) => console.error('[pos-webhook] nota del cliente:', e.message));

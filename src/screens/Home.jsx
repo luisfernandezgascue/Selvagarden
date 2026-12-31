@@ -231,7 +231,7 @@ export default function Home({ onTab, onProduct }) {
           </div>
           <div style={{ marginTop: 18, position: 'relative' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{euros(consumo)} acumulados</span>
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{euros(consumo)} en 12 meses</span>
               {prog.next
                 ? <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>{nivelInfo(prog.next).emoji} Faltan {euros(prog.remaining)} · {nivelInfo(prog.next).label}</span>
                 : <span style={{ fontSize: 10, color: '#D4AA6B', fontWeight: 600 }}>Nivel máximo</span>
