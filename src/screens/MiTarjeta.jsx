@@ -7,7 +7,7 @@ import { fetchLoyaltyTransactions } from '../lib/db';
 import { isAdmin } from '../lib/admin';
 import { euros } from '../lib/precio';
 
-function RealQR({ value, size = 200 }) {
+export function RealQR({ value, size = 200 }) {
   const [dataUrl, setDataUrl] = useState(null);
 
   useEffect(() => {
