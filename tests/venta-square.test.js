@@ -57,7 +57,7 @@ test('el mismo cobro avisado tres veces entra una sola vez', async () => {
 
 test('con cliente, actualiza su nivel en la caja; si la base de datos dice que ya estaba, no', async () => {
   const m = mundo({ respuesta: { nuevo: true, pedido: 'o1', puntos: 10, nivel: 'alhambra', socio: 'SG-1' } }); await registrarCobro({ aviso: aviso({ customer_id: 'C1' }), ...m });
-  assert.deepEqual(m.llamadas.at(-1), ['PUT', '/customers/C1', { note: 'ALHAMBRA · 3% descuento · SG-1' }]);
+  assert.deepEqual(m.llamadas.at(-1), ['PUT', '/customers/C1', { note: 'ALHAMBRA · 5% descuento · SG-1' }]);
   const n = mundo({ respuesta: { nuevo: false } }); await registrarCobro({ aviso: aviso({ customer_id: 'C1' }), ...n });
   assert.ok(!n.llamadas.some(([metodo]) => metodo === 'PUT'));
 });

@@ -149,9 +149,9 @@ function WalletModal({ onClose }) {
 
 const BENEFITS = {
   sin_nivel:  ['10 % en tu primera compra', 'Acumula puntos en cada compra'],
-  alhambra:   ['Acceso anticipado a nuevas plantas', '1 taller al año incluido'],
-  versailles: ['Invitación a cenas botánicas'],
-  babilonia:  ['Asesoría personalizada', 'Acceso VIP a eventos', 'Regalo de cumpleaños'],
+  alhambra:   ['Regalo de cumpleaños'],
+  versailles: ['Regalo de cumpleaños'],
+  babilonia:  ['Regalo de cumpleaños'],
 };
 
 export default function MiTarjeta({ onTab }) {

@@ -2,9 +2,9 @@
 // La base de datos tiene los suyos: el descuento en «descuento_de_nivel» y los umbrales en «nivel_por_consumo». Han de coincidir.
 export const NIVELES = {
   sin_nivel:  { label: 'Sin nivel',  emoji: '',   descuento: 0, desde: 0,    color: '#888' },
-  alhambra:   { label: 'Alhambra',   emoji: '🥉', descuento: 3, desde: 200,  color: '#A0785A' },
-  versailles: { label: 'Versailles', emoji: '🥈', descuento: 5, desde: 600,  color: '#8A8A8A' },
-  babilonia:  { label: 'Babilonia',  emoji: '🥇', descuento: 8, desde: 1500, color: '#B8956A' },
+  alhambra:   { label: 'Alhambra',   emoji: '🥉', descuento: 5, desde: 200,  color: '#A0785A' },
+  versailles: { label: 'Versailles', emoji: '🥈', descuento: 7, desde: 600,  color: '#8A8A8A' },
+  babilonia:  { label: 'Babilonia',  emoji: '🥇', descuento: 10, desde: 1000, color: '#B8956A' },
 };
 const ORDEN = Object.keys(NIVELES);
 

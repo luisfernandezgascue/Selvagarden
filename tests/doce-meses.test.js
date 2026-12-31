@@ -39,7 +39,7 @@ test('el repaso diario corrige en la caja solo a quien cambia de nivel, y un fal
   const db = { rpc: async (f) => { assert.equal(f, 'repasar_niveles'); return { data: [{ square: 'S1', nivel: 'sin_nivel', socio: 'SG-1' }, { square: null, nivel: 'alhambra', socio: 'SG-2' }, { square: 'S3', nivel: 'alhambra', socio: 'SG-3' }] }; } };
   const sq = async (m, ruta, c) => { if (ruta.endsWith('S1')) throw new Error('Square 503'); puestas.push([m, ruta, c.note]); };
   try {
-    assert.equal(await repasarNiveles(db, sq), 3); assert.deepEqual(puestas, [['PUT', '/customers/S3', 'ALHAMBRA · 3% descuento · SG-3']]);
+    assert.equal(await repasarNiveles(db, sq), 3); assert.deepEqual(puestas, [['PUT', '/customers/S3', 'ALHAMBRA · 5% descuento · SG-3']]);
     assert.equal(await repasarNiveles({ rpc: async () => ({ error: { message: 'no existe' } }) }, sq), 0); // sin la base de datos nueva, no rompe nada
     assert.equal(await repasarNiveles(db, null), 3);
   } finally { console.error = err; }

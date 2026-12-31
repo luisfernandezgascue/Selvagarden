@@ -4,17 +4,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { NIVELES, levelProgress, nivelInfo, textoDescuento } from '../src/lib/niveles.js';
 import { DESCUENTOS, sincronizarDescuentos } from '../api/_lib/square-sync.js';
 
-test('descuentos del 3, 5 y 8 %, y quien no tiene nivel no lleva descuento', () => {
-  assert.deepEqual(Object.values(NIVELES).map((n) => n.descuento), [0, 3, 5, 8]);
+test('descuentos del 5, 7 y 10 %, y quien no tiene nivel no lleva descuento', () => {
+  assert.deepEqual(Object.values(NIVELES).map((n) => n.descuento), [0, 5, 7, 10]);
   assert.equal(nivelInfo('otro').descuento, 0); assert.equal(nivelInfo(undefined).label, 'Sin nivel');
-  assert.equal(textoDescuento('babilonia'), '8% descuento'); assert.equal(textoDescuento('sin_nivel'), 'Sin descuento');
+  assert.equal(textoDescuento('babilonia'), '10% descuento'); assert.equal(textoDescuento('sin_nivel'), 'Sin descuento');
 });
 
 test('cuánto falta para el nivel siguiente, también justo en el límite', () => {
   assert.deepEqual(levelProgress(null), { pct: 0, current: 'sin_nivel', next: 'alhambra', nextAt: 200, remaining: 200 });
   assert.equal(levelProgress(199.99).current, 'sin_nivel'); assert.equal(levelProgress(200).current, 'alhambra');
   assert.deepEqual(levelProgress(400), { pct: 0.5, current: 'alhambra', next: 'versailles', nextAt: 600, remaining: 200 });
-  assert.equal(levelProgress(600).next, 'babilonia'); assert.deepEqual(levelProgress(1500), { pct: 1, current: 'babilonia', next: null, nextAt: null, remaining: 0 });
+  assert.equal(levelProgress(600).next, 'babilonia'); assert.deepEqual(levelProgress(1000), { pct: 1, current: 'babilonia', next: null, nextAt: null, remaining: 0 });
 });
 
 test('la app y la base de datos dicen lo mismo', () => {
@@ -26,18 +26,18 @@ test('la app y la base de datos dicen lo mismo', () => {
 
 test('nadie más escribe porcentajes de nivel por su cuenta', () => {
   for (const f of ['src/screens/MiTarjeta.jsx', 'src/screens/Tienda.jsx', 'src/context/CustomerContext.jsx', 'src/lib/auth.js', 'api/_lib/venta-square.js', 'api/_lib/square-sync.js']) {
-    assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(5|10|15) ?% descuento|\[5, ?10, ?15\]|descuento: \d/, f);
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(3|5|7|8|10|15) ?% descuento|descuento: \d/, f);
   }
 });
 
 const caja = (nombres) => { const objects = nombres.map(([name, percentage], i) => ({ type: 'DISCOUNT', id: `D${i}`, version: 7, created_at: 'x', present_at_all_locations: true, discount_data: { name, discount_type: 'FIXED_PERCENTAGE', percentage } })); const envios = [];
   return { envios, sq: async (_, ruta, c) => { if (ruta === '/catalog/search') return structuredClone({ objects }); envios.push(...c.batches[0].objects); return {}; } }; };
 
-test('la caja: los tres descuentos que hay se cambian, no se añaden otros', async () => {
+test('la caja: los descuentos que hay se cambian, no se añaden otros', async () => {
   const c = caja([['Alhambra 5%', '5.0'], ['Versailles 10%', '10.0'], ['Babilonia 15%', '15.0'], ['Empleados 20%', '20.0']]);
-  const mirar = await sincronizarDescuentos({ sq: c.sq, aplicar: false }); assert.deepEqual([mirar.creados, mirar.actualizados, mirar.iguales, c.envios.length], [0, 3, 0, 0]);
+  const mirar = await sincronizarDescuentos({ sq: c.sq, aplicar: false }); assert.deepEqual([mirar.creados, mirar.actualizados, mirar.iguales, c.envios.length], [0, 2, 1, 0]);
   await sincronizarDescuentos({ sq: c.sq, aplicar: true });
-  assert.deepEqual(c.envios.map((o) => [o.id, o.version, o.discount_data.name, o.discount_data.percentage, o.present_at_all_locations, o.created_at]), [['D0', 7, 'Alhambra 3%', '3.0', true, undefined], ['D1', 7, 'Versailles 5%', '5.0', true, undefined], ['D2', 7, 'Babilonia 8%', '8.0', true, undefined]]);
+  assert.deepEqual(c.envios.map((o) => [o.id, o.version, o.discount_data.name, o.discount_data.percentage, o.present_at_all_locations, o.created_at]), [['D1', 7, 'Versailles 7%', '7.0', true, undefined], ['D2', 7, 'Babilonia 10%', '10.0', true, undefined]]);
 });
 
 test('la caja: al día no toca nada, vacía los crea y avisa si hay dos del mismo nivel', async () => {

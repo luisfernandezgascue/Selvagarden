@@ -42,5 +42,5 @@ test('la historia de la marca no adelanta la tienda ni nombra a nadie más', () 
 });
 
 test('la app no promete lo que nadie da: comisiones, códigos que no existen ni niveles inventados', () => {
-  for (const f of archivos('src')) assert.doesNotMatch(readFileSync(f, 'utf8'), /BIENV-|comisi[oó]n(es)?<|en comisi|ganar comisiones|Semilla<|Hasta (un )?15 ?%/i, f);
+  for (const f of archivos('src')) assert.doesNotMatch(readFileSync(f, 'utf8'), /BIENV-|comisi[oó]n(es)?<|en comisi|ganar comisiones|Semilla<|Hasta (un )?15 ?%|cenas bot|1 taller|Acceso (anticipado|VIP)|Asesor[ií]a personalizada/i, f);
 });

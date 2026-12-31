@@ -223,7 +223,7 @@ test('clientes: busca por número de socio, no duplica y solo escribe si cambia 
   assert.ok(s.tablas.customers[0].square_customer_id);
   s.tablas.customers[0].nivel_lealtad = 'versailles';
   assert.equal((await run()).actualizados, 1);
-  assert.equal([...f.clientes.values()][0].note, 'VERSAILLES · 5% descuento · SG-000001');
+  assert.equal([...f.clientes.values()][0].note, 'VERSAILLES · 7% descuento · SG-000001');
 });
 
 test('dos pulsaciones seguidas llevan la misma clave; pasados 10 minutos, otra', () => {
