@@ -4,6 +4,7 @@ import { Icon, GoogleG } from '../icons';
 import { QRCode } from '../components';
 import { supabase } from '../lib/supabase';
 import { signUpWithEmail, signInWithEmail } from '../lib/auth';
+import { nivelInfo } from '../lib/niveles';
 
 const input = {
   width: '100%', border: 'none', outline: 'none', background: 'transparent',
@@ -349,7 +350,7 @@ export function OnboardCardReady({ onNext, customer }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, alignItems: 'flex-end' }}>
             <div>
               <p style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 3 }}>Nivel</p>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600 }}>🌱 Semilla</p>
+              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600 }}>{nivelInfo(customer?.nivel_lealtad).label}</p>
             </div>
             <div style={{ textAlign: 'right' }}>
               <p style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 3 }}>Miembro desde</p>
@@ -362,7 +363,7 @@ export function OnboardCardReady({ onNext, customer }) {
           <p className="eyebrow" style={{ color: '#B8956A', marginBottom: 6 }}>Bienvenida</p>
           <h3 className="h-serif" style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>Échale Tierra</h3>
           <p style={{ fontSize: 12, color: '#5A4A2A', lineHeight: 1.5, marginBottom: 14 }}>
-            Tu primer pedido lleva <b>10% OFF</b> y una suculenta de regalo.<br/>Válido por 14 días.
+            Tu primer pedido lleva <b>10 % de descuento</b> y una suculenta de regalo.<br/>Válido por 14 días.
           </p>
           <button type="button" onClick={onNext} style={{ ...primaryBtn }}>
             Empezar a comprar →

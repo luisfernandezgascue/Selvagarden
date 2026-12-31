@@ -147,7 +147,7 @@ function WalletModal({ onClose }) {
 }
 
 const BENEFITS = {
-  sin_nivel:  [`10% en tu primer pedido online con código BIENV-[socio]`, 'Acumula puntos en cada compra'],
+  sin_nivel:  ['10 % en tu primera compra', 'Acumula puntos en cada compra'],
   alhambra:   ['Acceso anticipado a nuevas plantas', '1 taller al año incluido'],
   versailles: ['Invitación a cenas botánicas'],
   babilonia:  ['Asesoría personalizada', 'Acceso VIP a eventos', 'Regalo de cumpleaños'],
@@ -173,9 +173,7 @@ export default function MiTarjeta({ onTab }) {
     if (customer?.id) fetchLoyaltyTransactions(customer.id).then(setTransactions);
   }, [customer?.id]);
 
-  const benefits = [info.descuento > 0 && `${info.descuento}% descuento en toda la tienda`, ...(BENEFITS[nivel] || BENEFITS.sin_nivel)].filter(Boolean).map(b =>
-    b.replace('[socio]', numeroSocio || '—')
-  );
+  const benefits = [info.descuento > 0 && `${info.descuento}% descuento en toda la tienda`, ...(BENEFITS[nivel] || BENEFITS.sin_nivel)].filter(Boolean);
 
   return (
     <Phone>
