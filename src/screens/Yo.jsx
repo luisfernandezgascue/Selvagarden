@@ -11,15 +11,6 @@ import { TIENDA_ONLINE } from '../lib/contacto';
 import { supabase } from '../lib/supabase';
 import { resumirSincronizacion } from '../lib/sincronizacion';
 
-function Stat({ n, lbl, gold }) {
-  return (
-    <div>
-      <p style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: gold ? '#B8956A' : '#2D5A3D', lineHeight: 1 }}>{n}</p>
-      <p style={{ fontSize: 10, color: '#6B5A3A', marginTop: 4, letterSpacing: '0.04em' }}>{lbl}</p>
-    </div>
-  );
-}
-
 function MenuRow({ icon, text, sub, onClick }) {
   return (
     <button onClick={onClick} style={{ background: '#fff', border: '1px solid var(--c-line)', borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left', width: '100%' }}>
@@ -156,22 +147,15 @@ export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
     if (customer?.id) fetchOrders(customer.id).then(setOrders);
   }, [customer?.id]);
 
-  const refCode = customer?.numero_socio || customer?.id?.slice(0, 8) || '—';
-  const shareLink = `selvagarden.vercel.app/ref/${refCode}`;
-
   function handleShare() {
-    const url = `https://${shareLink}`;
+    const url = 'https://selvagarden.vercel.app';
     if (navigator.share) {
-      navigator.share({ title: 'Selva Garden', text: '10% OFF en tu primera compra', url }).catch(() => {});
+      navigator.share({ title: 'Selva Garden', text: '10 % de descuento en tu primera compra', url }).catch(() => {});
     } else {
       navigator.clipboard?.writeText(url);
-      alert('Link copiado al portapapeles');
+      alert('Enlace copiado');
     }
   }
-
-  const referidosCount = 0;
-  const conversionCount = 0;
-  const comision = 0;
 
   return (
     <Phone>
@@ -197,36 +181,14 @@ export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
           <button style={{ ...iconBtn, color: '#1A1A1A' }}><Icon.Chevron size={14}/></button>
         </div>
 
-        {/* Échale Tierra — only if has orders */}
-        {orders.length > 0 ? (
-          <div style={{ margin: '14px 14px 0', padding: '20px 18px', background: 'linear-gradient(135deg, #F5EDD8 0%, #FBF6ED 70%)', border: '1px solid rgba(184,149,106,0.2)', borderRadius: 18, position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', right: -25, top: -25, width: 120, height: 120, borderRadius: '50%', background: 'radial-gradient(circle, rgba(184,149,106,0.22), transparent 70%)' }}/>
-            <p className="eyebrow" style={{ color: '#B8956A', marginBottom: 6, position: 'relative' }}>Programa de referidos</p>
-            <h3 className="h-serif" style={{ fontSize: 24, fontWeight: 600, marginBottom: 6, position: 'relative' }}>
-              <span style={{ fontStyle: 'italic' }}>Échale Tierra</span>
-            </h3>
-            <p style={{ fontSize: 12, color: '#6B5A3A', lineHeight: 1.45, marginBottom: 14, position: 'relative' }}>
-              Comparte tu link. Tus amigos llevan 10% OFF, tú llevas <b>15% en comisión</b>.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14, position: 'relative' }}>
-              <Stat n={referidosCount} lbl="Referidos"/>
-              <Stat n={conversionCount} lbl="Conversiones"/>
-              <Stat n={euros(comision)} lbl="Comisión" gold/>
-            </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'rgba(255,255,255,0.7)', borderRadius: 12, padding: '9px 12px', border: '1px dashed rgba(184,149,106,0.3)', position: 'relative' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#2D5A3D', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shareLink}</span>
-              <button onClick={handleShare} style={{ background: '#2D5A3D', color: '#F5EDD8', border: 'none', borderRadius: 18, padding: '6px 12px', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Icon.Share size={12}/> Compartir
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div style={{ margin: '14px 14px 0', padding: '16px 18px', background: '#F0FAF5', border: '1px solid rgba(45,106,79,0.15)', borderRadius: 16 }}>
-            <p className="eyebrow" style={{ color: '#3D7A55', marginBottom: 6 }}>Programa de referidos</p>
-            <p style={{ fontSize: 12, color: '#4A4A4A', lineHeight: 1.5, marginBottom: 12 }}>Haz tu primera compra para desbloquear el programa de referidos y ganar comisiones.</p>
-            <button onClick={() => onTab?.('shop')} style={{ background: '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', padding: '10px 18px', fontSize: 12, fontWeight: 600 }}>Ver tienda →</button>
-          </div>
-        )}
+        {/* Sin comisiones ni recuento hasta que la recomendación esté montada de verdad. */}
+        <div style={{ margin: '14px 14px 0', padding: '18px 18px', background: 'linear-gradient(135deg, #F5EDD8 0%, #FBF6ED 70%)', border: '1px solid rgba(184,149,106,0.2)', borderRadius: 18 }}>
+          <h3 className="h-serif" style={{ fontSize: 24, fontWeight: 600, marginBottom: 6, fontStyle: 'italic' }}>Échale Tierra</h3>
+          <p style={{ fontSize: 14, color: '#6B5A3A', lineHeight: 1.45, marginBottom: 14 }}>Invita a alguien a Selva Garden. Su primera compra lleva un 10 % de descuento.</p>
+          <button onClick={handleShare} style={{ background: '#2D5A3D', color: '#fff', border: 'none', borderRadius: 'var(--r-btn)', minHeight: 44, padding: '10px 18px', fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Icon.Share size={16}/> Compartir la app
+          </button>
+        </div>
 
         <SectionHeader title="Mi cuenta"/>
         <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>

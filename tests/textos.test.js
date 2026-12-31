@@ -40,3 +40,7 @@ test('la historia de la marca no adelanta la tienda ni nombra a nadie más', () 
   const yo = readFileSync('src/screens/Yo.jsx', 'utf8'); const texto = yo.slice(yo.indexOf('function Historia('), yo.indexOf('function OrdersModal('));
   assert.match(texto, /Da Silva/); assert.doesNotMatch(texto, /Olaz|Pamplona|Navarra|Riviera|Manresa|Uniplant|1964|abril/i);
 });
+
+test('la app no promete lo que nadie da: comisiones, códigos que no existen ni niveles inventados', () => {
+  for (const f of archivos('src')) assert.doesNotMatch(readFileSync(f, 'utf8'), /BIENV-|comisi[oó]n(es)?<|en comisi|ganar comisiones|Semilla<|Hasta (un )?15 ?%/i, f);
+});

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Phone } from '../components';
 import { Icon, GoogleG } from '../icons';
-import { QRCode } from '../components';
+import { RealQR } from './MiTarjeta';
 import { supabase } from '../lib/supabase';
 import { signUpWithEmail, signInWithEmail } from '../lib/auth';
+import { nivelInfo } from '../lib/niveles';
 
 const input = {
   width: '100%', border: 'none', outline: 'none', background: 'transparent',
@@ -334,7 +335,7 @@ export function OnboardCardReady({ onNext, customer }) {
         <div style={{
           background: 'linear-gradient(160deg, #2D5A3D 0%, #3D7A55 100%)',
           borderRadius: 20, padding: '26px 22px', color: '#fff',
-          position: 'relative', overflow: 'hidden',
+          position: 'relative', overflow: 'hidden', flexShrink: 0,
           boxShadow: '0 12px 40px rgba(45,90,61,0.35)',
         }}>
           <div style={{ position: 'absolute', right: -30, top: -30, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(184,149,106,0.35), transparent 70%)' }}/>
@@ -343,13 +344,13 @@ export function OnboardCardReady({ onNext, customer }) {
             <span style={{ fontStyle: 'italic' }}>{nombre}</span>
           </h2>
           <div style={{ background: '#fff', borderRadius: 14, padding: 14, display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
-            <QRCode size={180} dark="#2D5A3D" light="#fff"/>
+            <RealQR value={customer?.numero_socio} size={180}/>
           </div>
           <p style={{ textAlign: 'center', marginTop: 8, fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em', position: 'relative' }}>{numeroSocio}</p>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, alignItems: 'flex-end' }}>
             <div>
               <p style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 3 }}>Nivel</p>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600 }}>🌱 Semilla</p>
+              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600 }}>{nivelInfo(customer?.nivel_lealtad).label}</p>
             </div>
             <div style={{ textAlign: 'right' }}>
               <p style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 3 }}>Miembro desde</p>
@@ -358,11 +359,11 @@ export function OnboardCardReady({ onNext, customer }) {
           </div>
         </div>
 
-        <div style={{ marginTop: 22, padding: '18px 18px', background: '#F5EDD8', borderRadius: 14, border: '1px solid rgba(184,149,106,0.25)' }}>
+        <div style={{ marginTop: 22, flexShrink: 0, padding: '18px 18px', background: '#F5EDD8', borderRadius: 14, border: '1px solid rgba(184,149,106,0.25)' }}>
           <p className="eyebrow" style={{ color: '#B8956A', marginBottom: 6 }}>Bienvenida</p>
           <h3 className="h-serif" style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>Échale Tierra</h3>
           <p style={{ fontSize: 12, color: '#5A4A2A', lineHeight: 1.5, marginBottom: 14 }}>
-            Tu primer pedido lleva <b>10% OFF</b> y una suculenta de regalo.<br/>Válido por 14 días.
+            Tu primer pedido lleva <b>10 % de descuento</b> y una suculenta de regalo.<br/>Válido por 14 días.
           </p>
           <button type="button" onClick={onNext} style={{ ...primaryBtn }}>
             Empezar a comprar →
