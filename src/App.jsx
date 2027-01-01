@@ -19,6 +19,7 @@ import FotosIA from './screens/FotosIA';
 import RegalosCumpleanos from './screens/Cumpleanos';
 import Jardineria from './screens/Jardineria';
 import AgendaJardin from './screens/AgendaJardin';
+import Proyectos from './screens/Proyectos';
 import ConfigJardin from './screens/ConfigJardin';
 import Jornada from './screens/Jornada';
 import Avisos from './screens/Avisos';
@@ -74,6 +75,7 @@ function AppInner() {
   const [destino, setDestino] = useState(null); // a qué parte de Mi Selva se entra directamente
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [encima, setEncima] = useState(null); // producto abierto desde Mi Selva: va por encima, para no perder el diagnóstico
+  const [proyecto, setProyecto] = useState(null); // el que se abre desde una cita; vacío, la lista
   const [vuelta, setVuelta] = useState(null); // a qué pantalla se vuelve desde Notificaciones
   const [volverAFavoritos, setVolverAFavoritos] = useState(false);
   const { customer, setCustomer, cartOpen, setCartOpen, favOpen, setFavOpen } = useCustomer();
@@ -154,7 +156,8 @@ function AppInner() {
   else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
   else if (view === 'fotos-ia')      content = <FotosIA onClose={() => goTab('me')}/>;
   else if (view === 'jardineria')    content = <Jardineria key={toque} onClose={() => goTab('selva')}/>;
-  else if (view === 'agenda')        content = <AgendaJardin key={toque} onClose={() => goTab('me')} onConfig={() => setView('config-jardin')}/>;
+  else if (view === 'agenda')        content = <AgendaJardin key={toque} onClose={() => goTab('me')} onConfig={() => setView('config-jardin')} onProyectos={(id) => { setProyecto(id); setView('proyectos'); }}/>;
+  else if (view === 'proyectos')     content = <Proyectos inicial={proyecto} onClose={() => setView('agenda')}/>;
   else if (view === 'config-jardin') content = <ConfigJardin onClose={() => setView('agenda')}/>;
   else if (view === 'jornada')       content = <Jornada key={toque} onCliente={() => goTab('home')} onAvisos={() => { setVuelta('jornada'); setView('avisos'); }}/>;
   else if (view === 'cumpleanos')    content = <RegalosCumpleanos onClose={() => goTab('me')}/>;

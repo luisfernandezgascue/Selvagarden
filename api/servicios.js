@@ -4,13 +4,14 @@ import { createClient } from '@supabase/supabase-js';
 import { ALTURAS, CAMBIOS, CAUSAS, CESPED, CONDICIONES_VERSION, DIAS_DESCUENTO, DIFERENCIAS, ESPERA_MIN, ESTADOS_JARDIN, FALTAS, FASES, MAX_FOTOS, TAREAS, VISITA_MIN, abierto, calcularTiempo, cobroDe, descuentoDe, desviacion, dineroPendiente, enMadrid, esperaCumplida, finDe, huecos, instante, pendienteDeCambio, pideInicio, precioDe, puedeCambiar, puedeCancelar, puedeReclamar, llegamosTarde, reservaDe, sumarDias, zonaDe } from '../src/lib/jardineria.js';
 import { avisarCliente, avisarEquipo, avisarJardinero, correo, correoCita, correoParte, cuando, documentoDe, huellaDe } from './_lib/jardineria.js';
 import { leer, mandar } from './_lib/push.js';
+import { accionesProyectos, apuntarHoras, deCliente, proyectoDe } from './_lib/proyectos.js';
 
 export const config = { maxDuration: 30 };
 const conectar = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 class Aviso extends Error { constructor(codigo, texto) { super(texto); this.codigo = codigo; } }
 const no = (codigo, texto) => { throw new Aviso(codigo, texto); };
 const MAX_ABIERTOS = 3;
-const COLUMNAS = 'id, numero, customer_id, jardinero_id, tipo, estado, inicio, fin, viaje, zona, jardin, minutos, calculado, precio, nota, condiciones, pedido_el, aceptado_el, camino_el, llegado_el, empezado_el, terminado_el, firmado_el, motivo, cambio, precio_pedido, sin_fotos, hecho, resumen, importe, email_el, cerrado_el, reserva, reserva_estado, retenido, causa, reclamacion, descuento';
+const COLUMNAS = 'id, numero, customer_id, jardinero_id, tipo, estado, inicio, fin, viaje, zona, jardin, minutos, calculado, precio, nota, condiciones, pedido_el, aceptado_el, camino_el, llegado_el, empezado_el, terminado_el, firmado_el, motivo, cambio, precio_pedido, sin_fotos, hecho, resumen, importe, email_el, cerrado_el, reserva, reserva_estado, retenido, causa, reclamacion, descuento, jardin_id, proyecto_id, presupuesto_id';
 const CUBO = 'servicios';
 const texto = (v, max) => String(v ?? '').trim().slice(0, max);
 
@@ -38,9 +39,11 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
       const token = /^Bearer (.+)$/.exec(req.headers?.authorization || '')?.[1]; const { data: sesion } = token ? await db.auth.getUser(token) : {};
       if (!sesion?.user) no(401, 'Entra con tu cuenta.');
       const [yo] = await leer(db.from('customers').select('id, nombre, email, numero_socio, es_admin').eq('auth_id', sesion.user.id).order('created_at').limit(1)); if (!yo) no(401, 'Entra con tu cuenta.');
-      const [a] = await leer(db.from('jardineria_ajustes').select('*')); const jardineros = await leer(db.from('jardineros').select('id, nombre, email, customer_id, activo, dias, abre, cierra').order('nombre'));
+      const [a] = await leer(db.from('jardineria_ajustes').select('*')); const jardineros = await leer(db.from('jardineros').select('id, nombre, email, customer_id, activo, dias, abre, cierra, coste_hora').order('nombre'));
       const soy = jardineros.find((j) => j.activo && j.customer_id === yo.id); const equipo = yo.es_admin === true || Boolean(soy);
-      if (!a || (!a.abierto && !equipo)) { if (b.accion === 'ver') return res.status(200).json({ abierto: false }); no(403, 'Este servicio todavía no está abierto.'); }
+      // Cerrado significa que no se piden citas nuevas: quien ya tiene alguna la sigue, la firma y ve sus presupuestos y facturas.
+      if (!a) no(403, 'Este servicio todavía no está abierto.');
+      if (!a.abierto && !equipo && (b.accion === 'pedir' || (b.accion === 'huecos' && !b.id) || !(await leer(db.from('servicios_jardin').select('id').eq('customer_id', yo.id).limit(1)))?.length)) { if (b.accion === 'ver') return res.status(200).json({ abierto: false }); no(403, 'Este servicio todavía no está abierto.'); }
 
       const uno = async () => { const [s] = await leer(db.from('servicios_jardin').select(COLUMNAS).eq('id', texto(b.id, 40)).limit(1)); return s; };
       const mio = async () => { const s = await uno(); if (!s || s.customer_id !== yo.id) no(404, 'No encontramos ese servicio.'); return s; };
@@ -65,10 +68,10 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
         for (const jardinero_id of lista) { const { data, error } = await guardar({ ...sitio(inicio, c), jardinero_id }); if (!error) { if (!data?.length) no(409, 'Este servicio ya ha cambiado. Actualiza la pantalla.'); return data[0]; } if (error.code !== '23P01') throw new Error(error.message); }
         return no(409, ocupado);
       };
-      /** Sus visitas firmadas que aún no se han descontado de ningún trabajo. */
-      const sinDescontar = async () => {
-        const v = await leer(db.from('servicios_jardin').select('id, jardin, importe, firmado_el').eq('customer_id', yo.id).eq('tipo', 'visita').eq('estado', 'firmado').gte('firmado_el', new Date(+ahora - DIAS_DESCUENTO * 86400000).toISOString()).order('firmado_el', { ascending: false })); if (!v.length) return v;
-        const ya = await leer(db.from('servicios_jardin').select('visita_id').in('visita_id', v.map((x) => x.id)).not('estado', 'in', '(rechazado,cancelado)')); return v.filter((x) => !ya.some((y) => y.visita_id === x.id));
+      /** Sus visitas firmadas y pagadas que aún no se han descontado de ningún trabajo. */
+      const sinDescontar = async (cliente = yo.id) => {
+        const v = await leer(db.from('servicios_jardin').select('id, jardin, importe, firmado_el').eq('customer_id', cliente).eq('tipo', 'visita').eq('estado', 'firmado').eq('reserva_estado', 'pagada').gte('firmado_el', new Date(+ahora - DIAS_DESCUENTO * 86400000).toISOString()).order('firmado_el', { ascending: false })); if (!v.length) return v;
+        const ids = v.map((x) => x.id); const ya = (await Promise.all([leer(db.from('servicios_jardin').select('visita_id').in('visita_id', ids).not('estado', 'in', '(rechazado,cancelado)')), leer(db.from('presupuestos').select('visita_id').in('visita_id', ids).eq('estado', 'aceptado'))])).flat(); return v.filter((x) => !ya.some((y) => y.visita_id === x.id));
       };
       const conDescuento = async (tipo, j, c) => { const d = tipo === 'servicio' ? descuentoDe(tipo, j, await sinDescontar(), +ahora) : null; const descuento = Math.min(d?.importe || 0, c.precio); return { ...c, descuento, visita_id: d?.id || null, precio: c.precio - descuento }; };
       const jardineroDe = (s) => jardineros.find((j) => j.id === s.jardinero_id);
@@ -83,7 +86,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
         async ver() {
           const [jardines, servicios] = await Promise.all([leer(db.from('jardines').select('id, cp, pueblo, direccion, indicaciones, telefono, m2, cesped, seto, altura, estado').eq('customer_id', yo.id).order('actualizado_el', { ascending: false }).limit(10)), leer(db.from('servicios_jardin').select(COLUMNAS).eq('customer_id', yo.id).order('inicio', { ascending: false }).limit(200))]);
           const { hora, salida_cerca, salida_lejos, visita_cerca, visita_lejos, factor } = a;
-          return { abierto: true, equipo, visitas: (await sinDescontar()).map(({ id, jardin: { cp, pueblo, direccion }, importe, firmado_el }) => ({ id, jardin: { cp, pueblo, direccion }, importe, firmado_el })), tarifa: { hora, salida_cerca, salida_lejos, visita_cerca, visita_lejos, factor: Number(factor) }, jardines, servicios: servicios.map(({ jardinero_id, calculado, customer_id, sin_fotos, ...s }) => ({ ...s, cambio: s.cambio && { ...s.cambio, firma: undefined } })) };
+          return { abierto: a.abierto || equipo, equipo, proyectos: await deCliente(db, yo.id), visitas: (await sinDescontar()).map(({ id, jardin: { cp, pueblo, direccion }, importe, firmado_el }) => ({ id, jardin: { cp, pueblo, direccion }, importe, firmado_el })), tarifa: { hora, salida_cerca, salida_lejos, visita_cerca, visita_lejos, factor: Number(factor) }, jardines, servicios: servicios.map(({ jardinero_id, calculado, customer_id, sin_fotos, jardin_id, ...s }) => ({ ...s, cambio: s.cambio && { ...s.cambio, firma: undefined } })) };
         },
         async huecos() {
           if (b.id) { const s = equipo ? await uno() : await mio(); if (!s) no(404, 'No encontramos ese servicio.'); return { dias: (await libres({ minutos: s.minutos, viaje: s.viaje, zona: s.zona }, s.id)).dias }; }
@@ -105,7 +108,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           if (!CAMBIOS.mover[0].includes(s.estado)) no(409, 'Este servicio ya no se puede mover.');
           const inicio = inicioDe(); const pronto = !admin && pideInicio(inicio, +ahora); if (pronto && b.inicioExpreso !== true) no(400, 'Para ir antes de 14 días necesitamos que nos lo pidas marcando la casilla.');
           const r = await reservar(inicio, { minutos: s.minutos, viaje: s.viaje, zona: s.zona }, s.id, (x) => db.from('servicios_jardin').update({ ...x, ...(pronto && { inicio_expreso: true }), estado: admin ? 'aceptado' : 'solicitado', aceptado_el: admin ? ahora.toISOString() : null }).eq('id', s.id).eq('estado', s.estado).select(COLUMNAS));
-          if (s.estado === 'aceptado') await avisarJardinero(db, jardineroDe(r), 'Una cita cambia de hora', `${r.jardin.pueblo}: ${cuando(r.inicio)}.`, enviar);
+          if (admin) await proyectoDe(db, r); if (s.estado === 'aceptado') await avisarJardinero(db, jardineroDe(r), 'Una cita cambia de hora', `${r.jardin.pueblo}: ${cuando(r.inicio)}.`, enviar);
           if (admin) await avisarCliente(db, r, 'movido', enviar); else await avisarEquipo(db, 'Un cliente ha cambiado la hora', `${r.jardin.pueblo}: ${cuando(r.inicio)}. Hay que aceptarla.`, enviar);
           return { ok: true };
         },
@@ -114,7 +117,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           const causa = admin ? texto(b.causa, 10) : llegamosTarde(s, +ahora) ? 'tarde' : 'cliente'; if (admin && !Object.hasOwn(CAUSAS, causa)) no(400, 'Elige por qué se cancela.');
           if (causa === 'ausente' && !esperaCumplida(s, +ahora)) no(409, `Marca que has llegado y espera ${ESPERA_MIN} minutos. Mientras, llámale.`);
           const r = await pasar(s, 'cancelar', { causa, retenido: cobroDe(s, causa, +ahora), motivo: texto(b.motivo, 300) || null, cerrado_el: ahora.toISOString() });
-          if (s.estado !== 'solicitado') await avisarJardinero(db, jardineroDe(r), 'Cita cancelada', `${r.jardin.pueblo}, ${cuando(r.inicio)}.`, enviar);
+          await apuntarHoras(db, r, jardineroDe(r), ahora); if (s.estado !== 'solicitado') await avisarJardinero(db, jardineroDe(r), 'Cita cancelada', `${r.jardin.pueblo}, ${cuando(r.inicio)}.`, enviar);
           if (admin) await avisarCliente(db, r, 'cancelado', enviar); else await avisarEquipo(db, 'Cita cancelada', `${r.jardin.pueblo}, ${cuando(r.inicio)}.`, enviar); return { ok: true };
         },
         async firmar() {
@@ -143,6 +146,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           if (decision === 'no') nuevo = { cambio, estado: 'cancelado', causa: 'cliente', retenido: cobroDe(s, 'cliente', +ahora), motivo: 'El jardín no era como en la solicitud y el cliente prefirió no seguir.', cerrado_el: ahora.toISOString() };
           const { data, error } = await db.from('servicios_jardin').update(nuevo).eq('id', s.id).eq('estado', 'en_casa').eq('cambio->>pedido_el', s.cambio.pedido_el).is('cambio->>decision', null).select(COLUMNAS);
           if (error?.code === '23P01') no(409, 'Con ese tiempo se pisaría la cita siguiente. Elegid solo lo reservado, o que la oficina la mueva.'); if (error) throw new Error(error.message); if (!data.length) no(409, 'Este servicio ya ha cambiado. Actualiza la pantalla.');
+          if (decision === 'no') await apuntarHoras(db, data[0], jardineroDe(s), ahora);
           if (decision === 'acepta') await leer(db.from('jardines').update(cambio.jardin).eq('customer_id', s.customer_id).eq('cp', s.jardin.cp).eq('pueblo', s.jardin.pueblo).eq('direccion', s.jardin.direccion).select('id'));
           if (!aqui) await avisarJardinero(db, jardineroDe(s), { acepta: 'El cliente acepta el cambio', reservado: 'El cliente prefiere solo lo reservado', no: 'El cliente prefiere no seguir' }[decision], `${s.jardin.direccion}, ${s.jardin.pueblo}.`, enviar);
           return { ok: true };
@@ -169,7 +173,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           await leer(db.from('servicio_fotos').delete().eq('id', f.id).select('id')); const { error } = await db.storage.from(CUBO).remove([f.ruta]); if (error) console.error('[servicios] foto sin borrar:', error.message); return { ok: true };
         },
         async distinto() {
-          const s = await delEquipo(); if (s.estado !== 'en_casa') no(409, 'Esto se avisa al llegar, antes de empezar.'); if (s.tipo !== 'servicio') no(409, 'En una visita no hace falta: apunta las medidas al terminar.'); if (s.cambio?.decision) no(409, 'El cliente ya decidió sobre este cambio.');
+          const s = await delEquipo(); if (s.estado !== 'en_casa') no(409, 'Esto se avisa al llegar, antes de empezar.'); if (s.presupuesto_id) no(409, 'Este trabajo va con un presupuesto: llama a la oficina para que mande otro.'); if (s.tipo !== 'servicio') no(409, 'En una visita no hace falta: apunta las medidas al terminar.'); if (s.cambio?.decision) no(409, 'El cliente ya decidió sobre este cambio.');
           const que = texto(b.que, 60); if (!DIFERENCIAS.includes(que)) no(400, 'Elige qué es distinto.'); if (!(await fotosDe(s)).some((f) => f.fase === 'distinto')) no(409, 'Haz al menos una foto de lo que es distinto.');
           const { m2, cesped, seto, altura, estado } = leerJardin({ ...s.jardin, ...b.jardin }); const jardin = { m2, cesped, seto, altura, estado }; const t = calcularTiempo(jardin, Number(a.factor)); // el precio sale de la misma cuenta que usó el cliente: nadie lo pone a mano
           const cambio = { que, nota: texto(b.nota, 500), jardin, precio: t.visita ? null : Math.max(Number(s.reserva), precioDe('servicio', t.minutos, s.zona, a) - Number(s.descuento)), minutos: t.minutos ?? null, calculado: t.calculado ?? null, motivo: t.visita || null, decision: null, pedido_el: ahora.toISOString() };
@@ -184,11 +188,11 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           let q = db.from('servicios_jardin').select(`${COLUMNAS}, cliente:customers(nombre, numero_socio), sitio:jardines(nota_equipo)`).not('estado', 'in', '(rechazado,cancelado)').gte('inicio', `${sumarDias(hoy, yo.es_admin && b.mias !== true ? -14 : -2)}T00:00:00Z`).order('inicio').limit(300);
           if (!yo.es_admin || b.mias === true) q = q.eq('jardinero_id', soy?.id || '00000000-0000-0000-0000-000000000000').in('estado', ['aceptado', 'de_camino', 'en_casa', 'en_marcha', 'terminado', 'firmado']).lte('inicio', `${sumarDias(hoy, 15)}T00:00:00Z`); // cada jardinero, solo lo suyo y solo dos semanas
           const [citas, cerrados, hechos] = await Promise.all([leer(q), leer(db.from('jardineria_cerrados').select('dia, motivo').gte('dia', hoy).order('dia')), yo.es_admin ? leer(db.from('servicios_jardin').select('calculado, empezado_el, terminado_el').eq('estado', 'firmado').eq('tipo', 'servicio').order('inicio', { ascending: false }).limit(50)) : []]);
-          const cerradas = yo.es_admin && b.mias !== true ? await leer(db.from('servicios_jardin').select(`${COLUMNAS}, cliente:customers(nombre, numero_socio)`).or('estado.eq.cancelado,reclamacion.not.is.null').gte('inicio', `${sumarDias(hoy, -120)}T00:00:00Z`).order('inicio', { ascending: false }).limit(200)) : [];
+          const cerradas = yo.es_admin && b.mias !== true ? await leer(db.from('servicios_jardin').select(`${COLUMNAS}, cliente:customers(nombre, numero_socio)`).or('estado.eq.cancelado,reclamacion.not.is.null,and(tipo.eq.visita,estado.eq.firmado,reserva_estado.eq.pendiente)').gte('inicio', `${sumarDias(hoy, -120)}T00:00:00Z`).order('inicio', { ascending: false }).limit(200)) : [];
           const revisar = cerradas.filter((c) => (c.reclamacion && !c.reclamacion.resuelta_el) || dineroPendiente(c)).map((c) => ({ ...c, cambio: c.cambio && { ...c.cambio, firma: undefined } }));
           return { hoy, revisar, admin: yo.es_admin === true, yo: soy ? { id: soy.id, nombre: soy.nombre } : null, abierto: a.abierto, citas: citas.map((c) => ({ ...c, cambio: c.cambio && { ...c.cambio, firma: undefined } })), cerrados, jardineros: jardineros.map(({ id, nombre }) => ({ id, nombre })), factor: Number(a.factor), desviacion: desviacion(hechos.map((h) => ({ calculado: h.calculado, reales: (new Date(h.terminado_el) - new Date(h.empezado_el)) / 60000 }))) };
         },
-        async aceptar() { soloAdmin(); const r = await pasar(await delEquipo(), 'aceptar', { aceptado_el: ahora.toISOString() }); const [c] = await leer(db.from('customers').select('nombre, email').eq('id', r.customer_id)); await avisarCliente(db, r, 'aceptado', enviar); await escribir(c.email, correoCita(r, c)); await avisarJardinero(db, jardineroDe(r), 'Tienes una cita nueva', `${r.jardin.pueblo}, ${cuando(r.inicio)}.`, enviar); return { ok: true }; },
+        async aceptar() { soloAdmin(); const r = await pasar(await delEquipo(), 'aceptar', { aceptado_el: ahora.toISOString() }); await proyectoDe(db, r); const [c] = await leer(db.from('customers').select('nombre, email').eq('id', r.customer_id)); await avisarCliente(db, r, 'aceptado', enviar); await escribir(c.email, correoCita(r, c)); await avisarJardinero(db, jardineroDe(r), 'Tienes una cita nueva', `${r.jardin.pueblo}, ${cuando(r.inicio)}.`, enviar); return { ok: true }; },
         async rechazar() { soloAdmin(); const r = await pasar(await delEquipo(), 'rechazar', { motivo: texto(b.motivo, 300) || null, cerrado_el: ahora.toISOString() }); await avisarCliente(db, r, 'rechazado', enviar); return { ok: true }; },
         async camino() { const r = await pasar(await delEquipo(), 'camino', { camino_el: ahora.toISOString() }); await avisarCliente(db, r, 'de_camino', enviar); return { ok: true }; },
         async llegar() { const r = await pasar(await delEquipo(), 'llegar', { llegado_el: ahora.toISOString() }); await avisarCliente(db, r, 'en_casa', enviar); return { ok: true }; },
@@ -197,7 +201,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           const s = await delEquipo(); const hecho = [...new Set(Array.isArray(b.hecho) ? b.hecho : [])].filter((x) => TAREAS.includes(x)); if (!hecho.length) no(400, 'Marca lo que se ha hecho.');
           const importe = b.importe === undefined ? Number(s.precio) : Number(b.importe); if (!(importe >= 0 && importe <= Number(s.precio))) no(400, 'El importe no puede pasar del precio que aceptó el cliente.');
           const sinFotos = s.estado === 'en_marcha' && s.tipo === 'servicio' ? await exigirFoto(s, 'despues') : null;
-          const r = await pasar(s, 'terminar', { terminado_el: ahora.toISOString(), ...(sinFotos && { sin_fotos: sinFotos }), hecho, resumen: texto(b.resumen, 1000) || null, importe }); await avisarCliente(db, r, 'terminado', enviar); return { ok: true };
+          const r = await pasar(s, 'terminar', { terminado_el: ahora.toISOString(), ...(sinFotos && { sin_fotos: sinFotos }), hecho, resumen: texto(b.resumen, 1000) || null, importe }); await apuntarHoras(db, r, jardineroDe(r), ahora); await avisarCliente(db, r, 'terminado', enviar); return { ok: true };
         },
         /** Mientras la app no cobra, el dinero se mueve a mano y aquí se apunta. */
         async reserva() { soloAdmin(); const s = await delEquipo(); const estado = texto(b.estado, 10); if (!['pendiente', 'pagada', 'devuelta'].includes(estado)) no(400, 'No sé qué hacer con eso.'); await leer(db.from('servicios_jardin').update({ reserva_estado: estado }).eq('id', s.id).select('id')); return { ok: true }; },
@@ -229,7 +233,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
         async jardinero_guardar() {
           soloAdmin(); const x = b.jardinero || {}; const nombre = texto(x.nombre, 60); const email = texto(x.email, 120).toLowerCase() || null; if (!nombre) no(400, 'Falta el nombre.'); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) no(400, 'Revisa el correo.');
           const suyo = x.propio === true; const d = [...new Set(Array.isArray(x.dias) ? x.dias.map(Number) : [])].filter((k) => k >= 1 && k <= 7).sort(); if (suyo && (!d.length || !(x.abre >= 0 && x.abre < x.cierra && x.cierra <= 1440))) no(400, 'Revisa los días y las horas de su horario.');
-          const r = { nombre, email, activo: x.activo !== false, dias: suyo ? d : null, abre: suyo ? Number(x.abre) : null, cierra: suyo ? Number(x.cierra) : null }; const { data, error } = x.id ? await db.from('jardineros').update(r).eq('id', x.id).select('id, customer_id') : await db.from('jardineros').insert(r).select('id, customer_id');
+          const r = { nombre, email, activo: x.activo !== false, dias: suyo ? d : null, abre: suyo ? Number(x.abre) : null, cierra: suyo ? Number(x.cierra) : null }; if (x.coste_hora !== undefined) { const ch = x.coste_hora === '' || x.coste_hora === null ? null : Number(x.coste_hora); if (ch !== null && !(ch > 0 && ch < 500)) no(400, 'Revisa el coste por hora.'); r.coste_hora = ch; } const { data, error } = x.id ? await db.from('jardineros').update(r).eq('id', x.id).select('id, customer_id') : await db.from('jardineros').insert(r).select('id, customer_id');
           if (error?.code === '23505') no(409, 'Ya hay un jardinero con ese correo.'); if (error) throw new Error(error.message); if (!data.length) no(404, 'No encontramos a ese jardinero.');
           const quedan = r.activo ? [] : await leer(db.from('servicios_jardin').select('id').eq('jardinero_id', data[0].id).in('estado', ['solicitado', 'aceptado'])); return { id: data[0].id, conCuenta: Boolean(data[0].customer_id), afectadas: quedan.length };
         },
@@ -239,6 +243,7 @@ export function crearServicios({ db: abrir = conectar, enviar = mandar, escribir
           const citas = await leer(db.from('servicios_jardin').select('id, inicio').eq('jardinero_id', b.jardinero).in('estado', ['solicitado', 'aceptado']).gte('inicio', `${sumarDias(desde, -1)}T00:00:00Z`).lte('inicio', `${sumarDias(hasta, 1)}T23:59:59Z`)); return { afectadas: citas.filter((c) => { const d = enMadrid(c.inicio).dia; return d >= desde && d <= hasta; }).length };
         },
         async ausencia_quitar() { soloAdmin(); await leer(db.from('jardineros_ausencias').delete().eq('id', texto(b.ausencia, 40)).select('id')); return { ok: true }; },
+        ...accionesProyectos({ db, b, yo, ahora, no, texto, soloAdmin, delEquipo, enviar, escribir, libres, sitio, jardineros, visitasLibres: sinDescontar, columnas: COLUMNAS }),
         async ajustar() { soloAdmin(); const f = Number(b.factor); if (!(f >= 0.5 && f <= 2)) no(400, 'Ajuste fuera de rango.'); await leer(db.from('jardineria_ajustes').update({ factor: f }).eq('id', true).select('id')); return { ok: true }; },
       };
       if (!Object.hasOwn(acciones, b.accion)) no(400, 'No sé qué hacer con eso.');

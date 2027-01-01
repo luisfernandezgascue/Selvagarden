@@ -23,7 +23,7 @@ function General({ d, guardado }) {
 }
 
 function Jardinero({ j, d, guardado, recargar }) {
-  const a = d.ajustes; const [x, setX] = useState({ id: j?.id, nombre: j?.nombre || '', email: j?.email || '', activo: j?.activo ?? true, propio: Boolean(j?.dias), dias: j?.dias || a.dias, abre: j?.abre ?? a.abre, cierra: j?.cierra ?? a.cierra }); const pon = (k) => (v) => setX((y) => ({ ...y, [k]: v }));
+  const a = d.ajustes; const [x, setX] = useState({ id: j?.id, nombre: j?.nombre || '', email: j?.email || '', activo: j?.activo ?? true, coste_hora: j?.coste_hora ?? '', propio: Boolean(j?.dias), dias: j?.dias || a.dias, abre: j?.abre ?? a.abre, cierra: j?.cierra ?? a.cierra }); const pon = (k) => (v) => setX((y) => ({ ...y, [k]: v }));
   const [fuera, setFuera] = useState({ desde: '', hasta: '', motivo: '' }); const [ocupado, setOcupado] = useState(false); const [error, setError] = useState(''); const [aviso, setAviso] = useState('');
   const avisar = (n, t) => (n ? `${t} Tiene ${n} ${n === 1 ? 'cita pendiente' : 'citas pendientes'} en ese tiempo: pásalas a otro jardinero o muévelas en la agenda.` : t);
   async function hacer(f) { setOcupado(true); setError(''); setAviso(''); try { await f(); } catch (e) { setError(e.message); } setOcupado(false); }
@@ -31,6 +31,7 @@ function Jardinero({ j, d, guardado, recargar }) {
   return <><label className="jn-campo">Nombre<input type="text" maxLength={60} value={x.nombre} onChange={(e) => pon('nombre')(e.target.value)}/></label>
     <label className="jn-campo">Correo con el que entra en la app<input type="email" autoCapitalize="none" autoComplete="off" maxLength={120} value={x.email} onChange={(e) => pon('email')(e.target.value)}/></label>
     <p className="ayuda" style={{ marginTop: 6 }}>{j?.conCuenta ? 'Su cuenta está enlazada: al entrar ve su jornada.' : 'Cuando entre en la app con ese correo, verá su jornada. Mejor con «Continuar con Google».'}</p>
+    <Numero etiqueta="Lo que nos cuesta la hora, sin IVA (€)" valor={x.coste_hora ?? ''} cambia={pon('coste_hora')} pie="Para la rentabilidad. Solo lo ven los administradores."/>
     <Marca k="activo"><span>Disponible<small>Si lo apagas, no recibe citas y pierde el acceso a la agenda</small></span></Marca>
     <Marca k="propio"><span>Horario propio<small>{x.propio ? 'Solo para este jardinero' : `El general: ${resumenDias(a.dias)}, de ${horaTexto(a.abre)} a ${horaTexto(a.cierra)}`}</small></span></Marca>
     {x.propio && <><div style={{ height: 12 }}/><Dias etiqueta="Sus días" valor={x.dias} cambia={pon('dias')}/><div className="cj-dos"><Hora etiqueta="Empieza" valor={x.abre} cambia={pon('abre')}/><Hora etiqueta="Acaba" valor={x.cierra} cambia={pon('cierra')}/></div></>}

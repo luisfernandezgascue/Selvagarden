@@ -10,6 +10,7 @@ import { Huecos } from './Huecos';
 import { useAvisos } from './Avisos';
 import { OpcionesCambio } from './CitaEquipo';
 import { VerFotos, useFotos } from './FotosServicio';
+import { FilasProyecto, PresupuestoCliente } from './ProyectoCliente';
 
 const cuando = (iso) => { const m = enMadrid(iso); return `${diaTexto(m.dia)}, ${horaTexto(m.min)}`; };
 const nombreDe = (s) => (s.tipo === 'visita' ? 'Visita a tu jardín' : 'Servicio de jardinería');
@@ -105,7 +106,7 @@ function Detalle({ s, recargar, volver }) {
         {s.estado === 'terminado' && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/><div style={{ height: 18 }}/></>}
         {s.estado === 'terminado' ? <Firmar s={s} nombre={customer?.nombre || ''} firmar={async (f) => { await pedirServicio('firmar', { id: s.id, ...f }); await recargar(); }}/>
           : s.estado === 'firmado' ? parte && <><DatosParte d={parte.documento}/><p className="jn-texto">{parte.documento.conformidad}</p><img className="jn-firmado" src={parte.firma} alt={`Firma de ${parte.documento.firmante}`}/><p className="ayuda" style={{ marginTop: 6 }}>{parte.documento.firmante}, {cuando(parte.documento.firmado_el)}. {parte.documento.parte}</p></>
-          : !decide && <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd><b>{euros(s.precio)}</b>, con IVA{Number(s.descuento) > 0 && <small>Ya descontados {euros(s.descuento)} de tu visita</small>}</dd></div>{abierto(s) && Number(s.reserva) > 0 && <div><dt>Reserva</dt><dd>{euros(s.reserva)}<small>{s.reserva_estado === 'pagada' ? 'Pagada' : 'Te decimos cómo pagarla antes de ir'}</small></dd></div>}</dl>}
+          : !decide && <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd>{s.presupuesto_id ? 'El del presupuesto que aceptaste' : <><b>{euros(s.precio)}</b>, con IVA</>}{Number(s.descuento) > 0 && <small>Ya descontados {euros(s.descuento)} de tu visita</small>}</dd></div>{abierto(s) && Number(s.reserva) > 0 && <div><dt>Reserva</dt><dd>{euros(s.reserva)}<small>{s.reserva_estado === 'pagada' ? 'Pagada' : 'Te decimos cómo pagarla antes de ir'}</small></dd></div>}</dl>}
         <Reclamar s={s} recargar={recargar}/>{['solicitado', 'aceptado', 'de_camino'].includes(s.estado) && <AvisosCita/>}
         {['en_marcha', 'firmado'].includes(s.estado) && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/></>}
         {puedeCancelar(s) && (modo === 'cancelar' ? <div className="jn-aviso"><p>¿Cancelamos la cita del {cuando(s.inicio)}? No se cobra nada.</p><button className="principal" disabled={ocupado} onClick={() => hacer(async () => { await pedirServicio('cancelar', { id: s.id }); await recargar(); setModo(''); })}>Sí, cancelarla</button><button className="suave" onClick={() => setModo('')}>No, dejarla</button></div>
@@ -126,24 +127,26 @@ export default function Jardineria({ onClose }) {
   const viva = d?.servicios?.some((s) => ['de_camino', 'en_casa', 'en_marcha'].includes(s.estado) || (s.estado === 'aceptado' && enMadrid(s.inicio).dia === enMadrid(Date.now()).dia));
   useEffect(() => { const ver = () => { if (document.visibilityState === 'visible') cargar(); }; document.addEventListener('visibilitychange', ver); const i = viva && setInterval(ver, 30000); return () => { document.removeEventListener('visibilitychange', ver); clearInterval(i); }; }, [cargar, viva]);
 
+  const q = v.presupuesto && d?.proyectos?.flatMap((p) => p.presupuestos).find((x) => x.id === v.presupuesto); if (q) return <Phone><PresupuestoCliente key={q.id} q={q} recargar={cargar} volver={() => setV({})}/></Phone>;
   const s = v.id && d?.servicios?.find((x) => x.id === v.id);
   if (v.pedir && d) return <Phone><Pedir tipo={v.pedir} datos={d} salir={() => setV({})} hecho={async (id) => { await cargar(); setV({ id }); }}/></Phone>;
   if (s) return <Phone><Detalle key={s.id} s={s} recargar={cargar} volver={() => setV({})}/></Phone>;
   const abiertas = (d?.servicios || []).filter(abierto).sort((a, b) => a.inicio.localeCompare(b.inicio)); const hechas = (d?.servicios || []).filter((x) => !abierto(x)); const meses = gastoPorMes(d?.servicios || []);
-  const fila = (x) => <button key={x.id} className="jn-cita" onClick={() => setV({ id: x.id })}><span><b>{nombreDe(x)}</b><small>{cuando(x.inicio)}</small><em className={`e-${x.estado}`}>{ESTADOS[x.estado]}</em></span><span className="p">{euros(x.estado === 'firmado' ? x.importe : x.estado === 'cancelado' ? x.retenido || 0 : x.precio)}</span><Icon.Chevron size={16}/></button>;
+  const fila = (x) => <button key={x.id} className="jn-cita" onClick={() => setV({ id: x.id })}><span><b>{nombreDe(x)}</b><small>{cuando(x.inicio)}</small><em className={`e-${x.estado}`}>{ESTADOS[x.estado]}</em></span><span className="p">{x.presupuesto_id ? '' : euros(x.estado === 'firmado' ? x.importe : x.estado === 'cancelado' ? x.retenido || 0 : x.precio)}</span><Icon.Chevron size={16}/></button>;
   return <Phone><div className="dis">
     <div className="dis-cab"><button aria-label="Volver" onClick={onClose}><Icon.ArrowLeft size={22}/></button><span style={{ flex: 1 }}/></div>
     <div className="dis-cuerpo">
       <h1>Un jardinero en tu casa</h1>
       {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error} <button className="suave" onClick={cargar}>Probar otra vez</button></p>}
       {!d && !error && <p className="ayuda">Cargando…</p>}
-      {d && !d.abierto && <p className="ayuda">Todavía no está abierto.</p>}
-      {d?.abierto && <>
+      {d && !d.abierto && <p className="ayuda">{d.servicios?.length ? 'Ahora no cogemos citas nuevas.' : 'Todavía no está abierto.'}</p>}
+      {d && (d.abierto || d.servicios?.length > 0) && <>
+        <FilasProyecto proyectos={d.proyectos || []} abrir={(id) => setV({ presupuesto: id })} fallo={setError}/>
         {abiertas.length > 0 && <div style={{ marginTop: 16 }}>{abiertas.map(fila)}</div>}
-        <div className="dis-ops" style={{ marginTop: 18 }}>
+        {d.abierto && <div className="dis-ops" style={{ marginTop: 18 }}>
           <button className="mp-diag" style={{ marginTop: 0 }} onClick={() => setV({ pedir: 'servicio' })}><span>Pedir un servicio<small>Césped, setos, desherbado y limpieza. Ves el precio antes de reservar.</small></span><Icon.Chevron size={18}/></button>
           <button className="mp-diag" style={{ marginTop: 0 }} onClick={() => setV({ pedir: 'visita' })}><span>Pedir una visita<small>Vemos el jardín y te damos presupuesto. Desde {euros(d.tarifa.visita_cerca)}.</small></span><Icon.Chevron size={18}/></button>
-        </div>
+        </div>}
         {meses.length > 0 && <><h2>Gasto por mes</h2><div className="dis-lista">{meses.slice(0, 12).map((m) => <div key={m.mes}><span>{mesTexto(m.mes)}<small>{m.servicios} {m.servicios === 1 ? 'servicio' : 'servicios'}</small></span><b>{euros(m.total)}</b></div>)}</div></>}
         {hechas.length > 0 && <><h2>Historial</h2>{hechas.map(fila)}</>}
       </>}

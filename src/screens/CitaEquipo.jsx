@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../icons';
 import { ALTURAS, CAUSAS, CESPED, DIFERENCIAS, ESPERA_MIN, ESTADOS_JARDIN, FALTAS, TAREAS, cobroDe, diaTexto, dineroPendiente, esperaCumplida, enMadrid, horaTexto, pendienteDeCambio, textoMinutos } from '../lib/jardineria';
 import { pedirServicio } from '../lib/servicios-datos';
@@ -53,8 +53,18 @@ function Terminar({ s, f, enviar, ocupado }) {
   return <><h2>Fotos de cómo ha quedado</h2><HacerFotos s={s} fase="despues" fotos={f.fotos} cargar={f.cargar}/>
     <h2>¿Qué se ha hecho?</h2><div className="dis-ops">{TAREAS.map((t) => <button key={t} type="button" className="dis-op varias" aria-pressed={hecho.includes(t)} onClick={() => setHecho((h) => (h.includes(t) ? h.filter((x) => x !== t) : [...h, t]))}>{t}</button>)}</div>
     <label className="jn-campo">Notas para el cliente<textarea rows={4} maxLength={1000} value={resumen} onChange={(e) => setResumen(e.target.value)}/></label>
-    <label className="jn-campo">Importe con IVA (€)<input type="text" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)}/></label>{!vale && <p className="dis-error" role="status" style={{ marginTop: 10 }}>No puede pasar de {euros(s.precio)}, lo que aceptó el cliente.</p>}
+    {!s.presupuesto_id && <><label className="jn-campo">Importe con IVA (€)<input type="text" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)}/></label>{!vale && <p className="dis-error" role="status" style={{ marginTop: 10 }}>No puede pasar de {euros(s.precio)}, lo que aceptó el cliente.</p>}</>}
     <button className="principal" style={{ marginTop: 18 }} disabled={!listo || !hay || ocupado} onClick={() => acabar()}>Terminar y pedir la firma</button>{!hay && <><p className="ayuda">Falta al menos una foto de cómo ha quedado.</p>{listo && <SinFotos seguir={acabar} ocupado={ocupado}/>}</>}</>;
+}
+
+/** Lo gastado en la cita. El coste lo pone después la oficina. */
+function Material({ s }) {
+  const [m, setM] = useState([]); const [texto, setTexto] = useState(''); const [cantidad, setCantidad] = useState('1'); const [error, setError] = useState(''); const [ocupado, setOcupado] = useState(false);
+  const pide = async (d) => { setOcupado(true); setError(''); try { setM((await pedirServicio('material', { id: s.id, equipo: true, ...d })).material); setOcupado(false); return true; } catch (e) { setError(e.message); setOcupado(false); return false; } };
+  useEffect(() => { pide({}); }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <><h2>Material gastado</h2>{m.length > 0 && <div className="dis-lista">{m.map((x) => <div key={x.id}><span>{x.texto}<small>{String(Number(x.cantidad)).replace('.', ',')}</small></span><button className="jn-quitar" aria-label={`Quitar ${x.texto}`} disabled={ocupado} onClick={() => pide({ quitar: x.id })}>Quitar</button></div>)}</div>}
+    <div className="py-linea"><label className="jn-campo">Qué<input type="text" maxLength={160} placeholder="Saco de sustrato de 50 l" value={texto} onChange={(e) => setTexto(e.target.value)}/></label><label className="jn-campo">Cantidad<input type="text" inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)}/></label></div>{error && <p className="dis-error" role="alert">{error}</p>}
+    <button type="button" className="suave" disabled={!texto.trim() || ocupado} onClick={async () => { if (await pide({ texto, cantidad: cantidad.replace(',', '.') })) { setTexto(''); setCantidad('1'); } }}>Apuntar material</button></>;
 }
 
 function NotaSitio({ s, enviar, ocupado }) {
@@ -83,7 +93,7 @@ function Dinero({ s, enviar, ocupado }) {
 const TITULO = { mover: 'Elige otro día', firma: 'Firma del cliente', distinto: 'No es como en la solicitud', decidir: '¿Qué hacemos?', terminar: 'Terminar el servicio', asignar: '¿Quién va?', rechazar: 'No aceptar la cita', cancelar: 'Cancelar la cita' };
 
 /** Una cita, para el equipo. El administrador además acepta, mueve y reparte. */
-export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
+export default function CitaEquipo({ s, admin, varios, recargar, volver, verProyecto }) {
   const [modo, setModo] = useState(''); const [motivo, setMotivo] = useState(''); const [dias, setDias] = useState(null); const [inicio, setInicio] = useState(null); const [pueden, setPueden] = useState([]); const [ocupado, setOcupado] = useState(false); const [error, setError] = useState(''); const f = useFotos(s, true);
   async function enviar(accion, datos = {}) { setOcupado(true); setError(''); let bien = false; try { await pedirServicio(accion, { id: s.id, equipo: true, ...datos }); bien = true; await recargar(); setModo(''); if (['rechazar', 'cancelar'].includes(accion)) volver(); } catch (e) { setError(e.message); } setOcupado(false); return bien; }
   async function abrir(que, accion, pon) { setOcupado(true); setError(''); try { pon(await pedirServicio(accion, { id: s.id, equipo: true })); setModo(que); } catch (e) { setError(e.message); } setOcupado(false); }
@@ -93,7 +103,7 @@ export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
     <div><dt>Dónde</dt><dd><a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(sitio)}`} target="_blank" rel="noreferrer">{sitio}</a>{j.indicaciones && <small>{j.indicaciones}</small>}<small>Unos {s.viaje} min de viaje</small></dd></div>
     <div><dt>Teléfono</dt><dd><a href={`tel:${j.telefono.replace(/ /g, '')}`}>{j.telefono}</a></dd></div>
     <div><dt>Jardín</dt><dd>{j.m2} m². Césped: {CESPED[j.cesped][0].toLowerCase()}. Estado: {ESTADOS_JARDIN[j.estado][0].toLowerCase()}.{j.seto > 0 && ` ${j.seto} m de seto, ${ALTURAS[j.altura][0].toLowerCase()}.`}</dd></div>
-    <div><dt>Trabajo</dt><dd>{s.tipo === 'visita' ? 'Visita' : 'Servicio'}, {textoMinutos(s.minutos)}. <b>{euros(s.precio)}</b>{s.precio_pedido && <small>Pidió {euros(s.precio_pedido)} y aceptó el cambio</small>}</dd></div>
+    <div><dt>Trabajo</dt><dd>{s.tipo === 'visita' ? 'Visita' : 'Servicio'}, {textoMinutos(s.minutos)}. {s.presupuesto_id ? 'Con presupuesto aceptado' : <b>{euros(s.precio)}</b>}{s.precio_pedido && <small>Pidió {euros(s.precio_pedido)} y aceptó el cambio</small>}</dd></div>
     {varios && <div><dt>Va</dt><dd>{varios.find((x) => x.id === s.jardinero_id)?.nombre}</dd></div>}
     {Number(s.descuento) > 0 && <div><dt>Visita</dt><dd>Descontada: {euros(s.descuento)}</dd></div>}
     {s.nota && <div><dt>Nos dice</dt><dd>{s.nota}</dd></div>}</dl>;
@@ -116,15 +126,16 @@ export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
               : <>{s.cambio?.decision && <p className="jn-texto" role="status"><b>{s.cambio.decision === 'acepta' ? `El cliente acepta: ${euros(s.precio)}, ${textoMinutos(s.minutos)}.` : 'El cliente quiere solo lo reservado.'}</b></p>}
                 <h2>Cómo está el jardín</h2><HacerFotos s={s} fase="antes" fotos={f.fotos} cargar={f.cargar}/>
                 <Boton accion="empezar" disabled={!hayAntes || ocupado}>Empezar a trabajar</Boton>{!hayAntes && f.cargadas && <><p className="ayuda">Haz al menos una foto antes de empezar.</p><SinFotos seguir={(m) => enviar('empezar', { sinFotos: m })} ocupado={ocupado}/></>}
-                {s.tipo === 'servicio' && !s.cambio && <button className="suave" onClick={() => setModo('distinto')}>No es como en la solicitud</button>}</>}
+                {s.tipo === 'servicio' && !s.cambio && !s.presupuesto_id && <button className="suave" onClick={() => setModo('distinto')}>No es como en la solicitud</button>}</>}
           </> : null}
-          {s.estado === 'en_marcha' && <><p className="jn-texto">Has empezado a las {hora(s.empezado_el)}. Hay {textoMinutos(s.minutos)} reservados.</p><button className="principal" onClick={() => setModo('terminar')}>He terminado</button></>}
+          {s.estado === 'en_marcha' && <><p className="jn-texto">Has empezado a las {hora(s.empezado_el)}. Hay {textoMinutos(s.minutos)} reservados.</p><button className="principal" onClick={() => setModo('terminar')}>He terminado</button>{s.proyecto_id && <Material s={s}/>}</>}
           {s.estado === 'terminado' && <><p className="jn-texto">El cliente puede firmar en su móvil o en este.</p><button className="principal" onClick={() => setModo('firma')}>Que firme en este móvil</button></>}
           {s.estado === 'solicitado' && admin && <Boton accion="aceptar">Aceptar la cita</Boton>}
           {s.estado === 'aceptado' && <Boton accion="camino">Voy de camino</Boton>}
           {s.estado === 'de_camino' && <><Boton accion="llegar">He llegado</Boton><p className="ayuda">Púlsalo al llegar: con más de 30 minutos de retraso, el cliente no paga la reserva.</p></>}
           {admin && <Dinero s={s} enviar={enviar} ocupado={ocupado}/>}
           {ficha}
+          {admin && s.proyecto_id && verProyecto && <button className="jn-cita" style={{ marginTop: 16 }} onClick={() => verProyecto(s.proyecto_id)}><span><b>Ver el proyecto</b><small>Presupuesto, fotos, facturas y rentabilidad</small></span><Icon.Chevron size={16}/></button>}
           <NotaSitio key={s.sitio?.nota_equipo || ''} s={s} enviar={enviar} ocupado={ocupado}/>
           {['solicitado', 'aceptado'].includes(s.estado) && <button className="suave" disabled={ocupado} onClick={() => abrir('mover', 'huecos', (r) => { setDias(r.dias); setInicio(null); })}>Mover a otro día</button>}
           {admin && varios && ['solicitado', 'aceptado'].includes(s.estado) && <button className="suave" disabled={ocupado} onClick={() => abrir('asignar', 'asignar', (r) => setPueden(r.pueden))}>Cambiar de jardinero</button>}

@@ -15,17 +15,17 @@ export function Lienzo({ cambia }) {
 }
 
 export function DatosParte({ d }) {
-  return <dl className="mp-datos jn-datos"><div><dt>Día</dt><dd>{diaTexto(d.dia, { day: 'numeric', month: 'long', year: 'numeric' })}, de {d.empezado} a {d.terminado}</dd></div><div><dt>Dónde</dt><dd>{d.direccion}</dd></div><div><dt>Hecho</dt><dd>{d.hecho.join(', ')}</dd></div>{d.cambio && <div><dt>Cambio</dt><dd>{d.cambio.que}. {d.cambio.decision === 'acepta' ? `Precio nuevo aceptado; el primero era ${euros(d.cambio.precio_pedido)}.` : 'Solo lo reservado.'}</dd></div>}{d.resumen && <div><dt>Notas</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{d.resumen}</dd></div>}<div><dt>Importe</dt><dd><b>{euros(d.importe)}</b>, con IVA{d.pagado > 0 && <small>Ya has pagado {euros(d.pagado)} con la reserva</small>}</dd></div></dl>;
+  return <dl className="mp-datos jn-datos"><div><dt>Día</dt><dd>{diaTexto(d.dia, { day: 'numeric', month: 'long', year: 'numeric' })}, de {d.empezado} a {d.terminado}</dd></div><div><dt>Dónde</dt><dd>{d.direccion}</dd></div><div><dt>Hecho</dt><dd>{d.hecho.join(', ')}</dd></div>{d.cambio && <div><dt>Cambio</dt><dd>{d.cambio.que}. {d.cambio.decision === 'acepta' ? `Precio nuevo aceptado; el primero era ${euros(d.cambio.precio_pedido)}.` : 'Solo lo reservado.'}</dd></div>}{d.resumen && <div><dt>Notas</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{d.resumen}</dd></div>}<div><dt>Importe</dt><dd>{d.presupuesto ? 'El del presupuesto que aceptaste' : <><b>{euros(d.importe)}</b>, con IVA</>}{d.pagado > 0 && <small>Ya has pagado {euros(d.pagado)} con la reserva</small>}</dd></div></dl>;
 }
 /** El mismo parte, antes de firmar. */
-export const parteDe = (s) => { const min = (x) => horaTexto(enMadrid(x).min); return { dia: enMadrid(s.empezado_el).dia, empezado: min(s.empezado_el), terminado: min(s.terminado_el), direccion: `${s.jardin.direccion}, ${s.jardin.cp} ${s.jardin.pueblo}`, hecho: s.hecho, resumen: s.resumen, importe: s.importe, pagado: s.reserva_estado === 'pagada' ? Number(s.reserva) : 0, ...(s.cambio && { cambio: { ...s.cambio, precio_pedido: s.precio_pedido } }) }; };
+export const parteDe = (s) => { const min = (x) => horaTexto(enMadrid(x).min); return { dia: enMadrid(s.empezado_el).dia, empezado: min(s.empezado_el), terminado: min(s.terminado_el), direccion: `${s.jardin.direccion}, ${s.jardin.cp} ${s.jardin.pueblo}`, hecho: s.hecho, resumen: s.resumen, importe: s.importe, presupuesto: Boolean(s.presupuesto_id), pagado: s.reserva_estado === 'pagada' ? Number(s.reserva) : 0, ...(s.cambio && { cambio: { ...s.cambio, precio_pedido: s.precio_pedido } }) }; };
 
 export function Firmar({ s, nombre: inicial = '', firmar }) {
   const [firma, setFirma] = useState(null); const [nombre, setNombre] = useState(inicial); const [enviando, setEnviando] = useState(false); const [error, setError] = useState('');
   async function enviar() { setEnviando(true); setError(''); try { await firmar({ firma, nombre: nombre.trim() }); } catch (e) { setError(e.message); setEnviando(false); } }
   return <>
     <DatosParte d={parteDe(s)}/>
-    <p className="jn-texto">{textoConformidad(s.importe)}</p>
+    <p className="jn-texto">{textoConformidad(s.importe, Boolean(s.presupuesto_id))}</p>
     <label className="jn-campo">Nombre de quien firma<input type="text" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)}/></label>
     <Lienzo cambia={setFirma}/>
     {error && <p className="dis-error" role="alert">{error}</p>}

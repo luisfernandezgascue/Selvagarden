@@ -137,6 +137,7 @@ export const FALTAS = {
 export const puedeReclamar = (s, ahora = Date.now()) => !s.reclamacion && ((s.estado === 'cancelado' && Number(s.retenido) > 0) || s.estado === 'firmado') && ahora - new Date(s.cerrado_el) < DIAS_RECLAMAR * 86400000;
 /** El dinero que falta por mover a mano mientras la app no cobra: { que: 'cobrar' | 'devolver', importe } o null. */
 export function dineroPendiente(s) {
+  if (s.estado === 'firmado' && s.tipo === 'visita' && s.reserva_estado === 'pendiente' && !s.reclamacion && Number(s.importe) > 0) return { que: 'cobrar', importe: Number(s.importe) };
   if (s.estado === 'firmado') return s.reclamacion?.favor && s.reserva_estado === 'pagada' ? { que: 'devolver', importe: Number(s.reserva) } : null; // el parte firmado no se toca: solo se devuelve
   if (s.estado !== 'cancelado') return null; const cobra = Number(s.retenido) > 0;
   if (cobra && s.reserva_estado === 'pendiente' && !(s.reclamacion && !s.reclamacion.resuelta_el)) return { que: 'cobrar', importe: Number(s.retenido) }; if (!cobra && s.reserva_estado === 'pagada') return { que: 'devolver', importe: Number(s.reserva) }; return null;
@@ -168,4 +169,4 @@ export const condicionesDe = (reserva) => [
 ];
 /** Si el servicio cae dentro de los 14 días de desistimiento, el cliente tiene que pedirlo expresamente (art. 98.8 de la ley de consumidores). */
 export const pideInicio = (inicio, ahora = Date.now()) => +new Date(inicio) - ahora < 14 * 86400000;
-export const textoConformidad = (importe) => `He visto el trabajo descrito en este parte y estoy conforme con él y con su precio, ${Number(importe).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€ con IVA.`;
+export const textoConformidad = (importe, presupuesto = false) => (presupuesto ? 'He visto el trabajo descrito en este parte y estoy conforme con él. Su precio es el del presupuesto que acepté.' : `He visto el trabajo descrito en este parte y estoy conforme con él y con su precio, ${Number(importe).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€ con IVA.`);
