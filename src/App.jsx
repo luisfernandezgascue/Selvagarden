@@ -16,6 +16,7 @@ import Favoritos from './screens/Favoritos';
 import Disena from './screens/Disena';
 import Jardines from './screens/Jardines';
 import FotosIA from './screens/FotosIA';
+import RegalosCumpleanos from './screens/Cumpleanos';
 import Avisos from './screens/Avisos';
 import { fetchProductsByIds } from './lib/db';
 import { guardarProductoPendiente, sacarProductoPendiente } from './lib/compartir';
@@ -146,6 +147,7 @@ function AppInner() {
   else if (view === 'disena')        content = <Disena onClose={() => goTab('selva')}/>;
   else if (view === 'jardines')      content = <Jardines onClose={() => goTab('me')}/>;
   else if (view === 'fotos-ia')      content = <FotosIA onClose={() => goTab('me')}/>;
+  else if (view === 'cumpleanos')    content = <RegalosCumpleanos onClose={() => goTab('me')}/>;
   else if (view === 'avisos')        content = <Avisos onClose={() => goTab('me')}/>;
   else if (view === 'product')       content = <Producto product={selectedProduct} onBack={goBack} onProduct={goProduct}/>;
   else {
@@ -153,7 +155,7 @@ function AppInner() {
     if (tab === 'shop')  content = <Tienda onTab={goTab} onProduct={goProduct}/>;
     if (tab === 'selva') content = <MiSelva key={toque} onTab={goTab} destino={destino} verProducto={setEncima} onDisena={() => setView('disena')}/>;
     if (tab === 'card')  content = <MiTarjeta onTab={goTab}/>;
-    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')} onAvisos={() => setView('avisos')}/>;
+    if (tab === 'me')    content = <Yo onTab={goTab} onJardines={() => setView('jardines')} onFotosIA={() => setView('fotos-ia')} onCumpleanos={() => setView('cumpleanos')} onAvisos={() => setView('avisos')}/>;
   }
 
   return (

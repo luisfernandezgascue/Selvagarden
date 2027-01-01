@@ -7,6 +7,7 @@ import { fetchLoyaltyTransactions, fetchOrders } from '../lib/db';
 import { mantieneNivel } from '../lib/doce-meses';
 import { isAdmin } from '../lib/admin';
 import { euros } from '../lib/precio';
+import { TarjetaCumpleanos } from './Cumpleanos';
 
 export function RealQR({ value, size = 200 }) {
   const [dataUrl, setDataUrl] = useState(null);
@@ -257,6 +258,7 @@ export default function MiTarjeta({ onTab }) {
         <div style={{ padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {benefits.map((b, i) => <Benefit key={i} text={b}/>)}
         </div>
+        {nivel !== 'sin_nivel' && <TarjetaCumpleanos key={customer?.id}/>}
 
         <button
           onClick={() => setWalletOpen(true)}

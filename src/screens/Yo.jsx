@@ -123,7 +123,7 @@ function SyncButton() {
   );
 }
 
-export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
+export default function Yo({ onTab, onJardines, onFotosIA, onCumpleanos, onAvisos }) {
   const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -236,6 +236,7 @@ export default function Yo({ onTab, onJardines, onFotosIA, onAvisos }) {
                 </div>
                 <Icon.Chevron size={14}/>
               </button>
+              <MenuRow icon="🎁" text="Regalos de cumpleaños" sub="A quién le toca y apuntar la entrega" onClick={onCumpleanos}/>
               <button
                 onClick={() => window.open('/etiquetas', '_blank')}
                 style={{ width: '100%', background: '#fff', border: '1px solid var(--c-line)', borderRadius: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left' }}
