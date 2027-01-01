@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Phone } from '../components';
 import { Icon } from '../icons';
 import { nivelInfo } from '../lib/niveles';
+import { euros } from '../lib/precio';
 import { MESES, MOTIVOS, diasDelMes, diaYMes, entregarRegalo, miCumpleanos, ponerCumpleanos, regalosDeHoy, textoCumpleanos } from '../lib/cumpleanos';
 
 /** En Mi Tarjeta: pone su día y ve si tiene un regalo esperando. Si no se puede leer, no sale nada. */
@@ -48,15 +49,15 @@ export default function RegalosCumpleanos({ onClose }) {
     } catch (e) { console.error('[cumpleaños]', e.message); setAviso('No se ha podido apuntar. Inténtalo de nuevo.'); }
     setOcupado(false);
   }
-  const fila = (x, pie, boton, deshacer) => (
-    <div key={x.socio}><span>{x.nombre || 'Sin nombre'}<small>{x.socio} · {nivelInfo(x.nivel).label} · {pie}</small></span><button type="button" className={deshacer ? 'cumple-boton quita' : 'cumple-boton'} disabled={ocupado} aria-label={`${boton}: ${x.nombre || x.socio}`} onClick={() => apuntar(x.socio, deshacer)}>{boton}</button></div>
+  const fila = (x, pie, boton, deshacer, tope) => (
+    <div key={x.socio}><span>{x.nombre || 'Sin nombre'}<small>{x.socio} · {nivelInfo(x.nivel).label} · {pie}</small>{tope && <small className="tope">Regalo de hasta {euros(tope)} de coste</small>}</span><button type="button" className={deshacer ? 'cumple-boton quita' : 'cumple-boton'} disabled={ocupado} aria-label={`${boton}: ${x.nombre || x.socio}`} onClick={() => apuntar(x.socio, deshacer)}>{boton}</button></div>
   );
   return (
     <Phone>
       <div className="dis">
         <div className="dis-cab"><button aria-label="Volver" onClick={onClose}><Icon.ArrowLeft size={22}/></button><span style={{ flex: 1 }}/></div>
         <div className="dis-cuerpo">
-          <h1>Regalos de cumpleaños</h1><p className="ayuda">Uno al año por socio con nivel, desde su cumpleaños y durante 30 días.</p>
+          <h1>Regalos de cumpleaños</h1><p className="ayuda">Uno al año por socio, desde su cumpleaños y durante 30 días. Este año: {d ? `${d.ano.regalos}, ${euros(d.ano.coste)} de coste como mucho` : '…'}.</p>
           {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
           {!d && !error && <p className="ayuda">Cargando…</p>}
           {d && <>
@@ -66,7 +67,7 @@ export default function RegalosCumpleanos({ onClose }) {
             </form>
             <p className="ayuda" role="status" style={{ minHeight: 22 }}>{aviso}</p>
             <h2>Les toca ahora</h2>
-            {d.listos.length ? <div className="dis-lista">{d.listos.map((x) => fila(x, `hasta el ${diaYMes(x.hasta)}`, 'Entregar'))}</div> : <p className="ayuda">Nadie tiene un regalo pendiente.</p>}
+            {d.listos.length ? <div className="dis-lista">{d.listos.map((x) => fila(x, `hasta el ${diaYMes(x.hasta)}`, 'Entregar', false, x.tope))}</div> : <p className="ayuda">Nadie tiene un regalo pendiente.</p>}
             {d.dados.length > 0 && <><h2>Entregados en los últimos 7 días</h2><div className="dis-lista">{d.dados.map((x) => fila(x, `el ${diaYMes(x.dado_el)}`, 'Deshacer', true))}</div></>}
           </>}
         </div>

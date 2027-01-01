@@ -542,3 +542,4 @@ a { text-decoration: none; }
 .cumple-boton.quita { color: var(--c-green-dark); background: var(--c-green-light); } .dis-lista .cumple-boton { align-self: center; }
 .cumple-socio { margin-top: 18px; } .cumple-socio label { font-size: 15px; font-weight: 600; } .cumple-socio div { display: flex; gap: 10px; margin-top: 6px; }
 .cumple-socio input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; font: 500 16px var(--font-sans); background: #fff; border: 1px solid #9DB5A4; border-radius: 10px; }
+.dis-lista div small.tope { color: var(--c-green-dark); font-weight: 600; margin-top: 2px; }

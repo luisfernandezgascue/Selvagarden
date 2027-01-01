@@ -149,7 +149,7 @@ function WalletModal({ onClose }) {
 }
 
 const BENEFITS = {
-  sin_nivel:  ['10 % en tu primera compra', 'Acumula puntos en cada compra'],
+  sin_nivel:  ['10 % en tu primera compra', 'Acumula puntos en cada compra', 'Regalo de cumpleaños'],
   alhambra:   ['Regalo de cumpleaños'],
   versailles: ['Regalo de cumpleaños'],
   babilonia:  ['Regalo de cumpleaños'],
@@ -258,7 +258,7 @@ export default function MiTarjeta({ onTab }) {
         <div style={{ padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {benefits.map((b, i) => <Benefit key={i} text={b}/>)}
         </div>
-        {nivel !== 'sin_nivel' && <TarjetaCumpleanos key={customer?.id}/>}
+        <TarjetaCumpleanos key={customer?.id}/>
 
         <button
           onClick={() => setWalletOpen(true)}

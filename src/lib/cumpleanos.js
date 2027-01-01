@@ -12,13 +12,14 @@ export function textoCumpleanos(c) {
   if (!c || c.estado === 'sin_fecha') return { titulo: '¿Cuándo es tu cumpleaños?', texto: 'Ese día tendrás un regalo esperándote. Solo pedimos el día y el mes.' };
   const fecha = `${c.dia} de ${MESES[c.mes - 1]}`;
   if (c.estado === 'listo') return { titulo: 'Tu regalo te espera', texto: `Feliz cumpleaños. Enseña esta tarjeta en caja antes de que acabe el ${diaYMes(c.hasta)}.` };
+  if (c.estado === 'sin_compra') return { titulo: 'Feliz cumpleaños', texto: `Tu regalo es tuyo en cuanto hagas una compra, hasta el ${diaYMes(c.hasta)}.` };
   if (c.estado === 'dado') return { titulo: 'Regalo recogido', texto: `Te lo dimos el ${diaYMes(c.dado_el)}. El próximo, el año que viene.` };
   return { titulo: 'Tu regalo de cumpleaños', texto: `Te espera el ${fecha}, y tienes 30 días más para recogerlo.` };
 }
 
 /** Lo que lee el equipo si no se puede entregar. */
 export const MOTIVOS = {
-  sin_socio: 'No hay ningún socio con ese número.', sin_nivel: 'Todavía no tiene nivel: el regalo es desde Alhambra.', sin_fecha: 'No ha puesto su cumpleaños en la app.',
+  sin_socio: 'No hay ningún socio con ese número.', sin_compra: 'Le toca, pero aún no ha comprado nada en los últimos 12 meses.', sin_fecha: 'No ha puesto su cumpleaños en la app.',
   espera: 'Hoy no le toca: su cumpleaños no ha llegado o ya han pasado los 30 días.', dado: 'Ya recogió su regalo.', nada: 'No hay nada que deshacer.',
 };
 

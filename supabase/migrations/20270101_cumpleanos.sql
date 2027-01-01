@@ -12,6 +12,8 @@ CREATE TABLE public.regalos_cumpleanos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   customer_id uuid NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
   dado_el date NOT NULL,
+  nivel text NOT NULL,
+  tope numeric(6,2) NOT NULL, -- lo que podía costar como mucho, en euros, el día que se dio
   dado_por uuid REFERENCES public.customers(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -24,13 +26,21 @@ ALTER TABLE public.regalos_cumpleanos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.cumpleanos, public.regalos_cumpleanos FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.cumpleanos, public.regalos_cumpleanos TO service_role;
 
+-- Lo que puede costar el regalo de cada nivel, como mucho (coste de compra, sin IVA). Decidido por Luis el 1 ene 2027. El cliente no lo ve.
+CREATE FUNCTION public.tope_regalo(nivel text) RETURNS numeric
+LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT CASE nivel WHEN 'babilonia' THEN 6 WHEN 'versailles' THEN 4.5 WHEN 'alhambra' THEN 3 ELSE 2 END;
+$$;
+
 -- Las reglas, en un solo sitio. Se recoge desde el día del cumpleaños y durante los 30 siguientes.
 -- Un regalo impide otro durante 300 días: cambiar la fecha no da un segundo regalo. El 29 de febrero se celebra el 28 si el año no es bisiesto.
--- estado: sin_fecha, espera (aún no toca o ya pasó), listo, dado (el de este cumpleaños ya se ha entregado).
+-- Hace falta haber comprado algo en los últimos 12 meses: si no, bastaría con crear una cuenta para llevarse un regalo.
+-- estado: sin_fecha, espera (aún no toca o ya pasó), sin_compra (le toca, pero no ha comprado), listo, dado (el de este cumpleaños ya se ha entregado).
 CREATE FUNCTION public.estado_cumpleanos(cliente uuid, hoy date DEFAULT (now() AT TIME ZONE 'Europe/Madrid')::date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = '' AS $$
-DECLARE c public.cumpleanos; desde date; hasta date; ultimo date;
+DECLARE c public.cumpleanos; desde date; hasta date; ultimo date; compra numeric;
 BEGIN
+  SELECT coalesce(consumo_anual, 0) INTO compra FROM public.customers WHERE id = cliente;
   SELECT * INTO c FROM public.cumpleanos WHERE customer_id = cliente;
   SELECT max(dado_el) INTO ultimo FROM public.regalos_cumpleanos WHERE customer_id = cliente;
   IF c.customer_id IS NULL THEN RETURN jsonb_build_object('estado', 'sin_fecha', 'dado_el', ultimo); END IF;
@@ -40,7 +50,7 @@ BEGIN
     FROM unnest(ARRAY[extract(year FROM hoy)::int, extract(year FROM hoy)::int - 1]) a) x WHERE f <= hoy;
   hasta := desde + 30;
   RETURN jsonb_build_object('dia', c.dia, 'mes', c.mes, 'dado_el', ultimo, 'desde', desde, 'hasta', hasta,
-    'estado', CASE WHEN hoy > hasta THEN 'espera' WHEN ultimo > hoy - 300 THEN 'dado' ELSE 'listo' END);
+    'estado', CASE WHEN hoy > hasta THEN 'espera' WHEN ultimo > hoy - 300 THEN 'dado' WHEN coalesce(compra, 0) <= 0 THEN 'sin_compra' ELSE 'listo' END);
 END $$;
 
 -- Lo que ve el cliente en Mi Tarjeta.
@@ -71,9 +81,10 @@ BEGIN
   IF NOT public.es_administrador() THEN RAISE EXCEPTION 'Solo para administradores' USING ERRCODE = '42501'; END IF;
   RETURN (SELECT jsonb_build_object(
     'listos', coalesce(jsonb_agg(x ORDER BY x->>'hasta', x->>'socio') FILTER (WHERE x->>'estado' = 'listo'), '[]'),
-    'dados', coalesce(jsonb_agg(x ORDER BY x->>'dado_el' DESC, x->>'socio') FILTER (WHERE (x->>'dado_el')::date > hoy - 7), '[]'))
-    FROM (SELECT public.estado_cumpleanos(c.id, hoy) || jsonb_build_object('socio', c.numero_socio, 'nombre', c.nombre, 'nivel', c.nivel_lealtad) AS x
-      FROM public.customers c WHERE (c.nivel_lealtad <> 'sin_nivel' AND EXISTS (SELECT 1 FROM public.cumpleanos k WHERE k.customer_id = c.id))
+    'dados', coalesce(jsonb_agg(x ORDER BY x->>'dado_el' DESC, x->>'socio') FILTER (WHERE (x->>'dado_el')::date > hoy - 7), '[]'),
+    'ano', (SELECT jsonb_build_object('regalos', count(*), 'coste', coalesce(sum(tope), 0)) FROM public.regalos_cumpleanos WHERE dado_el >= date_trunc('year', hoy)::date))
+    FROM (SELECT public.estado_cumpleanos(c.id, hoy) || jsonb_build_object('socio', c.numero_socio, 'nombre', c.nombre, 'nivel', c.nivel_lealtad, 'tope', public.tope_regalo(c.nivel_lealtad)) AS x
+      FROM public.customers c WHERE EXISTS (SELECT 1 FROM public.cumpleanos k WHERE k.customer_id = c.id)
         OR EXISTS (SELECT 1 FROM public.regalos_cumpleanos r WHERE r.customer_id = c.id AND r.dado_el > hoy - 7)) t);
 END $$;
 
@@ -89,13 +100,12 @@ BEGIN
     DELETE FROM public.regalos_cumpleanos WHERE id = (SELECT id FROM public.regalos_cumpleanos WHERE customer_id = cli.id AND dado_el > hoy - 7 ORDER BY created_at DESC LIMIT 1);
     RETURN CASE WHEN FOUND THEN 'ok' ELSE 'nada' END;
   END IF;
-  IF cli.nivel_lealtad = 'sin_nivel' THEN RETURN 'sin_nivel'; END IF;
   e := public.estado_cumpleanos(cli.id, hoy)->>'estado'; IF e <> 'listo' THEN RETURN e; END IF;
   SELECT id INTO quien FROM public.customers WHERE auth_id = (SELECT auth.uid()) ORDER BY created_at LIMIT 1;
-  INSERT INTO public.regalos_cumpleanos (customer_id, dado_el, dado_por) VALUES (cli.id, hoy, quien);
+  INSERT INTO public.regalos_cumpleanos (customer_id, dado_el, nivel, tope, dado_por) VALUES (cli.id, hoy, cli.nivel_lealtad, public.tope_regalo(cli.nivel_lealtad), quien);
   RETURN 'ok';
 END $$;
 
-REVOKE ALL ON FUNCTION public.estado_cumpleanos(uuid, date), public.mi_cumpleanos(), public.poner_cumpleanos(integer, integer), public.regalos_cumpleanos_hoy(), public.entregar_regalo_cumpleanos(text, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.tope_regalo(text), public.estado_cumpleanos(uuid, date), public.mi_cumpleanos(), public.poner_cumpleanos(integer, integer), public.regalos_cumpleanos_hoy(), public.entregar_regalo_cumpleanos(text, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mi_cumpleanos(), public.poner_cumpleanos(integer, integer), public.regalos_cumpleanos_hoy(), public.entregar_regalo_cumpleanos(text, boolean) TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.estado_cumpleanos(uuid, date) TO service_role;
+GRANT EXECUTE ON FUNCTION public.tope_regalo(text), public.estado_cumpleanos(uuid, date) TO service_role;
