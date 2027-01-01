@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAMBIOS, CONDICIONES, DIFERENCIAS, FASES, PASOS, TAREAS, pendienteDeCambio, calcularTiempo, desviacion, enMadrid, finDe, gastoPorMes, huecos, instante, minutosViaje, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe } from '../src/lib/jardineria.js';
+import { CAMBIOS, CAUSAS, DIFERENCIAS, FALTAS, FASES, cobroDe, condicionesDe, descuentoDe, dineroPendiente, llegamosTarde, puedeCancelar, puedeReclamar, reservaDe, PASOS, TAREAS, pendienteDeCambio, calcularTiempo, desviacion, enMadrid, finDe, gastoPorMes, huecos, instante, minutosViaje, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe } from '../src/lib/jardineria.js';
 import { correoParte, documentoDe, huellaDe } from '../api/_lib/jardineria.js';
 import { crearServicios } from '../api/servicios.js';
 
@@ -54,7 +54,7 @@ test('jardinería: el parte firmado lleva una huella que cambia si se toca algo,
 test('jardinería: los datos de los clientes solo los toca el servidor, y nace cerrada', () => {
   for (const t of ['jardineria_ajustes', 'jardineros', 'jardineros_ausencias', 'jardineria_cerrados', 'jardines', 'servicios_jardin', 'servicio_fotos']) assert.ok(sql.includes(`'${t}'`), t);
   assert.match(sql, /REVOKE ALL ON public\.%I FROM PUBLIC, anon, authenticated/); assert.doesNotMatch(sql, /TO (anon|authenticated)/); assert.match(sql, /abierto boolean NOT NULL DEFAULT false/); assert.match(sql, /EXCLUDE USING gist/);
-  for (const [, a] of Object.values(CAMBIOS)) assert.ok(sql.includes(`'${a}'`), a); assert.ok(TAREAS.length && CONDICIONES.some((c) => /fitosanitarios/.test(c)));
+  for (const [, a] of Object.values(CAMBIOS)) assert.ok(sql.includes(`'${a}'`), a); assert.ok(TAREAS.length && condicionesDe(49).some((c) => /fitosanitarios/.test(c)));
 });
 
 test('jardinería: sin cuenta no responde, y mientras esté cerrada un cliente no puede pedir nada', async () => {
@@ -63,7 +63,7 @@ test('jardinería: sin cuenta no responde, y mientras esté cerrada un cliente n
   const db = { auth: { getUser: async (t) => ({ data: { user: t === 'buena' ? { id: 'u' } : null } }) }, from: (t) => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, then: (si) => si({ data: tablas[t] }) }; return q; } };
   const llamar = async (accion, token) => { const r = { status(c) { r.codigo = c; return r; }, json(b) { r.cuerpo = b; return r; } }; await crearServicios({ db: () => db })({ method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: { accion } }, r); return r; };
   assert.equal((await llamar('ver')).codigo, 401); assert.deepEqual((await llamar('ver', 'buena')).cuerpo, { abierto: false });
-  for (const a of ['pedir', 'huecos', 'agenda', 'aceptar', 'firmar', 'config', 'config_guardar', 'jardinero_guardar', 'foto_pedir', 'distinto', 'decidir', 'asignar']) assert.equal((await llamar(a, 'buena')).codigo, 403, a);
+  for (const a of ['pedir', 'huecos', 'agenda', 'aceptar', 'firmar', 'config', 'config_guardar', 'jardinero_guardar', 'foto_pedir', 'distinto', 'decidir', 'asignar', 'reclamar', 'resolver', 'reserva', 'abrir']) assert.equal((await llamar(a, 'buena')).codigo, 403, a);
 });
 
 test('jardinería: cada jardinero, con su horario y sus ausencias; lo que no tiene puesto es lo general', () => {
@@ -78,4 +78,20 @@ test('jardinería: no se empieza sin llegar, las fotos van en su momento y un ca
   assert.deepEqual(CAMBIOS.empezar[0], ['en_casa']); assert.ok(PASOS.indexOf('en_casa') === PASOS.indexOf('de_camino') + 1); assert.deepEqual(FASES, { antes: ['en_casa'], distinto: ['en_casa'], despues: ['en_marcha'] }); assert.ok(DIFERENCIAS.includes('Otra cosa'));
   assert.ok(pendienteDeCambio({ cambio: { decision: null } })); assert.ok(!pendienteDeCambio({ cambio: { decision: 'acepta' } })); assert.ok(!pendienteDeCambio({ cambio: null })); assert.ok(!pendienteDeCambio({}));
   for (const fase of Object.keys(FASES)) assert.ok(sql.includes(`'${fase}'`), fase); assert.match(sql, /'servicios', 'servicios', false, 2097152/); // carpeta privada
+});
+
+test('jardinería: la reserva se cobra si el cliente falla con el viaje hecho, y nunca si fallamos nosotros', () => {
+  const ini = '2027-05-20T08:00:00Z'; const a = (min) => Date.parse(ini) + min * 60000; const s = (x) => ({ estado: 'en_casa', inicio: ini, pedido_el: '2027-05-01T08:00:00Z', llegado_el: new Date(a(5)).toISOString(), reserva: '49.00', ...x });
+  assert.equal(reservaDe('cerca', A, 116), 49); assert.equal(reservaDe('lejos', A, 50), 50); assert.equal(cobroDe(s(), 'cliente', a(10)), 49); assert.equal(cobroDe(s(), 'ausente', a(25)), 49); for (const c of ['tiempo', 'nosotros', 'tarde', 'x']) assert.equal(cobroDe(s(), c, a(10)), 0, c);
+  const tarde = s({ llegado_el: new Date(a(31)).toISOString() }); assert.ok(llegamosTarde(tarde)); assert.ok(!llegamosTarde(s({ llegado_el: new Date(a(30)).toISOString() }))); assert.equal(cobroDe(tarde, 'cliente', a(40)), 0);
+  const sin = s({ estado: 'aceptado', llegado_el: null }); assert.equal(cobroDe(sin, 'cliente', a(-25 * 60)), 0); assert.equal(cobroDe(sin, 'cliente', a(-60)), 49); assert.equal(cobroDe({ ...sin, pedido_el: '2027-05-10T08:00:00Z' }, 'cliente', a(-60)), 0); // dentro de los 14 días y sin salir: la ley no deja cobrar
+  assert.ok(!puedeCancelar(sin, a(-60))); assert.ok(puedeCancelar(sin, a(31))); assert.equal(cobroDe(s({ estado: 'solicitado' }), 'cliente', a(-60)), 0);
+});
+
+test('jardinería: la visita se descuenta una vez, en el mismo sitio y a tiempo; y el dinero pendiente se ve', () => {
+  const ya = Date.parse('2027-06-01T08:00:00Z'); const j = { cp: '31620', pueblo: 'Gorraiz', direccion: 'Calle Inventada 1' }; const v = { id: 'v', jardin: { ...j, direccion: ' calle inventada 1 ' }, importe: '49.00', firmado_el: '2027-05-20T08:00:00Z' };
+  assert.deepEqual(descuentoDe('servicio', j, [v], ya), { id: 'v', importe: 49 }); assert.equal(descuentoDe('visita', j, [v], ya), null); assert.equal(descuentoDe('servicio', { ...j, direccion: 'Otra 2' }, [v], ya), null); assert.equal(descuentoDe('servicio', j, [{ ...v, firmado_el: '2027-02-20T08:00:00Z' }], ya), null); assert.match(sql, /UNIQUE INDEX servicios_jardin_visita_key/);
+  const c = (x) => ({ estado: 'cancelado', reserva: 49, retenido: 49, reserva_estado: 'pendiente', cerrado_el: '2027-05-31T08:00:00Z', ...x }); assert.deepEqual(dineroPendiente(c()), { que: 'cobrar', importe: 49 }); assert.equal(dineroPendiente(c({ reserva_estado: 'pagada' })), null); assert.deepEqual(dineroPendiente(c({ retenido: 0, reserva_estado: 'pagada' })), { que: 'devolver', importe: 49 }); assert.equal(dineroPendiente(c({ reclamacion: { resuelta_el: null } })), null);
+  assert.ok(puedeReclamar(c(), ya)); assert.ok(!puedeReclamar(c({ retenido: 0 }), ya)); assert.ok(!puedeReclamar(c({ reclamacion: {} }), ya)); assert.ok(!puedeReclamar(c({ cerrado_el: '2027-04-01T08:00:00Z' }), ya));
+  const t = condicionesDe(49).join(' '); for (const x of ['49', '24 horas', '15 minutos', '14 días', '90 días']) assert.ok(t.includes(x), x); assert.ok(Object.keys(FALTAS).length >= 6 && Object.keys(CAUSAS).length === 4);
 });

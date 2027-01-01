@@ -1,10 +1,6 @@
 // Habla con api/servicios.js. Los fallos llegan ya en español y se enseñan tal cual.
 import { supabase } from './supabase';
-import { isAdmin } from './admin';
 
-// Mientras se prueba, solo lo ve el equipo. Para abrirlo: true aquí y «abierto» en jardineria_ajustes.
-const PARA_TODOS = false;
-export const puedeJardineria = (customer) => PARA_TODOS || isAdmin(customer);
 
 export async function pedirServicio(accion, datos = {}) {
   const { data: { session } } = await supabase.auth.getSession(); let res;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../icons';
-import { ALTURAS, CESPED, DIFERENCIAS, ESTADOS_JARDIN, TAREAS, diaTexto, enMadrid, horaTexto, pendienteDeCambio, textoMinutos } from '../lib/jardineria';
+import { ALTURAS, CAUSAS, CESPED, DIFERENCIAS, ESPERA_MIN, ESTADOS_JARDIN, FALTAS, TAREAS, cobroDe, diaTexto, dineroPendiente, esperaCumplida, enMadrid, horaTexto, pendienteDeCambio, textoMinutos } from '../lib/jardineria';
 import { pedirServicio } from '../lib/servicios-datos';
 import { euros } from '../lib/precio';
 import { Firmar, Lienzo } from './Firma';
@@ -8,7 +8,7 @@ import { HacerFotos, VerFotos, useFotos } from './FotosServicio';
 import { Huecos } from './Huecos';
 
 export const hora = (iso) => horaTexto(enMadrid(iso).min);
-export const ETIQUETA = { solicitado: 'Por aceptar', aceptado: 'Aceptada', de_camino: 'De camino', en_casa: 'En su casa', en_marcha: 'Trabajando', terminado: 'Falta la firma', firmado: 'Firmada' };
+export const ETIQUETA = { solicitado: 'Por aceptar', aceptado: 'Aceptada', de_camino: 'De camino', en_casa: 'En su casa', en_marcha: 'Trabajando', terminado: 'Falta la firma', firmado: 'Firmada', cancelado: 'Cancelada' };
 export const quien = (s) => s.cliente?.nombre || 'Cliente';
 const Elige = ({ etiqueta, valor, opciones, cambia }) => <label className="jn-campo">{etiqueta}<select value={valor} onChange={(e) => cambia(e.target.value)}>{opciones.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
 
@@ -43,7 +43,7 @@ function DecidirAqui({ s, enviar, ocupado }) {
     <button className="principal" disabled={!decision || !firma || nombre.trim().length < 2 || ocupado} onClick={() => enviar('decidir', { decision, firma, nombre: nombre.trim() })}>Confirmar</button></>;
 }
 export function OpcionesCambio({ s, valor, elegir }) {
-  const c = s.cambio; const o = [c.precio !== null && ['acepta', `Hacerlo todo por ${euros(c.precio)}`, `${textoMinutos(c.minutos)} de trabajo, con IVA`], ['reservado', `Solo lo reservado, por ${euros(s.precio)}`, `Lo que dé tiempo en ${textoMinutos(s.minutos)}`], ['no', 'No seguir', 'Se cancela sin coste']].filter(Boolean);
+  const c = s.cambio; const o = [c.precio !== null && ['acepta', `Hacerlo todo por ${euros(c.precio)}`, `${textoMinutos(c.minutos)} de trabajo, con IVA`], ['reservado', `Solo lo reservado, por ${euros(s.precio)}`, `Lo que dé tiempo en ${textoMinutos(s.minutos)}`], ['no', 'No seguir', cobroDe(s, 'cliente') > 0 ? `Se cobra la reserva, ${euros(s.reserva)}: el viaje y el tiempo` : 'Se cancela sin coste']].filter(Boolean);
   return <div className="dis-ops" role="group" aria-label="Qué hacemos">{o.map(([v, t, sub]) => <button key={v} type="button" className="dis-op" aria-pressed={valor === v} onClick={() => elegir(v)}><span>{t}<small>{sub}</small></span></button>)}</div>;
 }
 
@@ -63,6 +63,23 @@ function NotaSitio({ s, enviar, ocupado }) {
     : <><textarea aria-label="Notas del equipo" rows={3} maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)}/><button type="button" className="suave" disabled={ocupado} onClick={async () => { if (await enviar('nota_sitio', { nota })) setAbierta(false); }}>Guardar la nota</button></>}</div>;
 }
 
+/** Por qué se cancela. De eso depende que se cobre la reserva, y lo decide la regla, no quien cancela. */
+function Cancelar({ s, enviar, ocupado }) {
+  const [causa, setCausa] = useState(''); const [motivo, setMotivo] = useState(''); const espera = causa === 'ausente' && !esperaCumplida(s); const causas = Object.entries(CAUSAS).filter(([k]) => k !== 'ausente' || s.estado === 'en_casa');
+  return <><div className="dis-ops" role="group" aria-label="Por qué se cancela" style={{ marginTop: 14 }}>{causas.map(([k, [t]]) => <button key={k} type="button" className="dis-op" aria-pressed={causa === k} onClick={() => setCausa(k)}>{t}</button>)}</div>
+    {espera && <p className="dis-aviso">Espera {ESPERA_MIN} minutos desde que has llegado, a las {hora(s.llegado_el)}, y llámale.</p>}
+    {causa && !espera && <p className="jn-texto"><b>{cobroDe(s, causa) > 0 ? `Se cobra la reserva, ${euros(s.reserva)}.` : 'No se cobra nada.'}</b></p>}
+    <label className="jn-campo">Qué le decimos al cliente<textarea rows={3} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)}/></label>
+    <button className="principal" style={{ marginTop: 18 }} disabled={!causa || espera || ocupado} onClick={() => enviar('cancelar', { causa, motivo })}>Cancelar la cita</button></>;
+}
+/** Solo administradores: la reserva se cobra y se devuelve a mano, y aquí se apunta; y se contestan las reclamaciones. */
+function Dinero({ s, enviar, ocupado }) {
+  const [respuesta, setRespuesta] = useState(''); const falta = dineroPendiente(s); const r = s.reclamacion; const abierta = r && !r.resuelta_el;
+  return <>{abierta && <div className="jn-aviso"><p><b>Reclama:</b> {FALTAS[r.falta].toLowerCase()}.</p>{r.nota && <p style={{ marginTop: 6 }}>{r.nota}</p>}<p className="ayuda">Hora acordada, {hora(s.inicio)}. {s.llegado_el ? `Llegada, ${hora(s.llegado_el)}.` : 'Sin llegada apuntada.'}</p><label className="jn-campo">Qué le contestamos<textarea rows={3} maxLength={500} value={respuesta} onChange={(e) => setRespuesta(e.target.value)}/></label><button className="principal" disabled={respuesta.trim().length < 5 || ocupado} onClick={() => enviar('resolver', { favor: true, respuesta })}>Tiene razón: no se cobra</button><button className="suave" disabled={respuesta.trim().length < 5 || ocupado} onClick={() => enviar('resolver', { favor: false, respuesta })}>Mantener el cobro</button></div>}
+    {falta && <div className="jn-aviso"><p><b>{falta.que === 'cobrar' ? `Falta cobrarle ${euros(falta.importe)}.` : `Hay que devolverle ${euros(falta.importe)}.`}</b> La app todavía no mueve dinero: hazlo tú y apúntalo.</p><button className="suave" disabled={ocupado} onClick={() => enviar('reserva', { estado: falta.que === 'cobrar' ? 'pagada' : 'devuelta' })}>Ya está {falta.que === 'cobrar' ? 'cobrado' : 'devuelto'}</button></div>}
+    {['solicitado', 'aceptado'].includes(s.estado) && Number(s.reserva) > 0 && <div className="jn-nota"><b>Reserva: {euros(s.reserva)}</b><p>{s.reserva_estado === 'pagada' ? 'Pagada.' : 'Sin pagar. La app todavía no cobra: mándale el enlace de pago antes de ir.'}</p><button type="button" className="suave" disabled={ocupado} onClick={() => enviar('reserva', { estado: s.reserva_estado === 'pagada' ? 'pendiente' : 'pagada' })}>{s.reserva_estado === 'pagada' ? 'No está pagada' : 'Ya la ha pagado'}</button></div>}</>;
+}
+
 const TITULO = { mover: 'Elige otro día', firma: 'Firma del cliente', distinto: 'No es como en la solicitud', decidir: '¿Qué hacemos?', terminar: 'Terminar el servicio', asignar: '¿Quién va?', rechazar: 'No aceptar la cita', cancelar: 'Cancelar la cita' };
 
 /** Una cita, para el equipo. El administrador además acepta, mueve y reparte. */
@@ -78,6 +95,7 @@ export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
     <div><dt>Jardín</dt><dd>{j.m2} m². Césped: {CESPED[j.cesped][0].toLowerCase()}. Estado: {ESTADOS_JARDIN[j.estado][0].toLowerCase()}.{j.seto > 0 && ` ${j.seto} m de seto, ${ALTURAS[j.altura][0].toLowerCase()}.`}</dd></div>
     <div><dt>Trabajo</dt><dd>{s.tipo === 'visita' ? 'Visita' : 'Servicio'}, {textoMinutos(s.minutos)}. <b>{euros(s.precio)}</b>{s.precio_pedido && <small>Pidió {euros(s.precio_pedido)} y aceptó el cambio</small>}</dd></div>
     {varios && <div><dt>Va</dt><dd>{varios.find((x) => x.id === s.jardinero_id)?.nombre}</dd></div>}
+    {Number(s.descuento) > 0 && <div><dt>Visita</dt><dd>Descontada: {euros(s.descuento)}</dd></div>}
     {s.nota && <div><dt>Nos dice</dt><dd>{s.nota}</dd></div>}</dl>;
   return <div className="dis">
     <div className="dis-cab"><button aria-label="Volver" onClick={() => (modo ? setModo('') : volver())}><Icon.ArrowLeft size={22}/></button><span style={{ flex: 1 }}/></div>
@@ -89,7 +107,8 @@ export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
         : modo === 'distinto' ? <Distinto s={s} f={f} enviar={enviar} ocupado={ocupado}/>
         : modo === 'decidir' ? <DecidirAqui s={s} enviar={enviar} ocupado={ocupado}/>
         : modo === 'firma' ? <><VerFotos titulo="Antes" fotos={f.fotos.filter((x) => x.fase === 'antes')}/><VerFotos titulo="Después" fotos={f.fotos.filter((x) => x.fase === 'despues')}/><div style={{ height: 18 }}/><Firmar s={s} nombre={quien(s)} firmar={async (x) => { await pedirServicio('firmar', { id: s.id, equipo: true, ...x }); await recargar(); setModo(''); }}/></>
-        : ['rechazar', 'cancelar'].includes(modo) ? <><label className="jn-campo">Qué le decimos al cliente<textarea rows={3} maxLength={300} placeholder="Ese día va a helar. Elige otro en la app, por favor." value={motivo} onChange={(e) => setMotivo(e.target.value)}/></label><Boton onClick={() => enviar(modo, { motivo })}>{TITULO[modo]}</Boton></>
+        : modo === 'cancelar' ? <Cancelar s={s} enviar={enviar} ocupado={ocupado}/>
+        : modo === 'rechazar' ? <><label className="jn-campo">Qué le decimos al cliente<textarea rows={3} maxLength={300} placeholder="Ese día va a helar. Elige otro en la app, por favor." value={motivo} onChange={(e) => setMotivo(e.target.value)}/></label><Boton onClick={() => enviar(modo, { motivo })}>{TITULO[modo]}</Boton></>
         : <>
           <p className="ayuda">{ETIQUETA[s.estado]} · {diaTexto(enMadrid(s.inicio).dia)}, de {hora(s.inicio)} a {hora(s.fin)}</p>
           {s.estado === 'en_casa' ? <>
@@ -103,7 +122,8 @@ export default function CitaEquipo({ s, admin, varios, recargar, volver }) {
           {s.estado === 'terminado' && <><p className="jn-texto">El cliente puede firmar en su móvil o en este.</p><button className="principal" onClick={() => setModo('firma')}>Que firme en este móvil</button></>}
           {s.estado === 'solicitado' && admin && <Boton accion="aceptar">Aceptar la cita</Boton>}
           {s.estado === 'aceptado' && <Boton accion="camino">Voy de camino</Boton>}
-          {s.estado === 'de_camino' && <Boton accion="llegar">He llegado</Boton>}
+          {s.estado === 'de_camino' && <><Boton accion="llegar">He llegado</Boton><p className="ayuda">Púlsalo al llegar: con más de 30 minutos de retraso, el cliente no paga la reserva.</p></>}
+          {admin && <Dinero s={s} enviar={enviar} ocupado={ocupado}/>}
           {ficha}
           <NotaSitio key={s.sitio?.nota_equipo || ''} s={s} enviar={enviar} ocupado={ocupado}/>
           {['solicitado', 'aceptado'].includes(s.estado) && <button className="suave" disabled={ocupado} onClick={() => abrir('mover', 'huecos', (r) => { setDias(r.dias); setInicio(null); })}>Mover a otro día</button>}

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Phone } from '../components';
 import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
-import { ALTURAS, CESPED, CONDICIONES, ESTADOS, ESTADOS_JARDIN, PASOS, abierto, calcularTiempo, diaTexto, enMadrid, gastoPorMes, horaTexto, pendienteDeCambio, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe, VISITA_MIN } from '../lib/jardineria';
+import { ALTURAS, CESPED, ESTADOS, ESTADOS_JARDIN, FALTAS, PASOS, abierto, calcularTiempo, condicionesDe, descuentoDe, llegamosTarde, diaTexto, enMadrid, gastoPorMes, horaTexto, pendienteDeCambio, pideInicio, precioDe, puedeCambiar, puedeCancelar, puedeReclamar, pueblosDe, reservaDe, textoMinutos, zonaDe, VISITA_MIN } from '../lib/jardineria';
 import { pedirServicio } from '../lib/servicios-datos';
 import { euros } from '../lib/precio';
 import { DatosParte, Firmar } from './Firma';
 import { Huecos } from './Huecos';
+import { useAvisos } from './Avisos';
 import { OpcionesCambio } from './CitaEquipo';
 import { VerFotos, useFotos } from './FotosServicio';
 
@@ -16,7 +17,7 @@ const mesTexto = (mes) => { const t = diaTexto(`${mes}-15`, { month: 'long', yea
 const Ops = ({ valor, opciones, elegir, etiqueta }) => <div className="dis-ops" role="group" aria-label={etiqueta}>{opciones.map(([id, t, sub]) => <button key={id} type="button" className="dis-op" aria-pressed={valor === id} onClick={() => elegir(id)}><span>{t}{sub && <small>{sub}</small>}</span></button>)}</div>;
 
 const Casilla = ({ marcada, cambia, children }) => <label className="jn-casilla"><input type="checkbox" checked={marcada} onChange={(e) => cambia(e.target.checked)}/><span>{children}</span></label>;
-const CasillaPronto = (p) => <Casilla {...p}>Quiero que vengáis antes de que pasen los 14 días que tengo para echarme atrás. Entiendo que, una vez hecho el trabajo, ya no puedo.</Casilla>;
+const CasillaPronto = (p) => <Casilla {...p}>Quiero que vengáis antes de que pasen los 14 días que tengo para echarme atrás. Si me echo atrás cuando ya habéis salido, pago la reserva. Con el trabajo hecho, ya no puedo.</Casilla>;
 
 function Pedir({ tipo: inicial, datos, hecho, salir }) {
   const ultimo = datos.jardines[0]; const { customer } = useCustomer();
@@ -29,7 +30,7 @@ function Pedir({ tipo: inicial, datos, hecho, salir }) {
   useEffect(() => { cuerpo.current?.scrollTo?.(0, 0); }, [paso]);
 
   const m2 = Number(j.m2); const jardin = { ...j, m2, seto: Number(j.seto) || 0 }; const medido = m2 >= 1 && m2 <= 20000 && j.cesped && j.estado;
-  const t = tipo === 'visita' ? { minutos: VISITA_MIN } : medido ? calcularTiempo(jardin, datos.tarifa.factor) : null; const precio = zona && t?.minutos ? precioDe(tipo, t.minutos, zona.zona, datos.tarifa) : null;
+  const t = tipo === 'visita' ? { minutos: VISITA_MIN } : medido ? calcularTiempo(jardin, datos.tarifa.factor) : null; const visita = descuentoDe(tipo, j, datos.visitas); const entero = zona && t?.minutos ? precioDe(tipo, t.minutos, zona.zona, datos.tarifa) : null; const descuento = Math.min(visita?.importe || 0, entero || 0); const precio = entero === null ? null : entero - descuento; const reserva = precio === null ? 0 : reservaDe(zona.zona, datos.tarifa, precio);
   async function aHuecos() { setOcupado(true); setError(''); try { const r = await pedirServicio('huecos', { tipo, jardin }); setDias(r.dias); setInicio(null); setPaso(2); } catch (e) { setError(e.message); } setOcupado(false); }
   async function confirmar() {
     setOcupado(true); setError('');
@@ -39,7 +40,7 @@ function Pedir({ tipo: inicial, datos, hecho, salir }) {
   const pasos = [
     { titulo: '¿Dónde está el jardín?', listo: zona && j.direccion.trim().length >= 4 && /^[+0-9 ]{9,18}$/.test(j.telefono.trim()), sigue: () => setPaso(1), dentro: <>
       <label className="jn-campo">Código postal<input type="text" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={j.cp} onChange={(e) => pon({ cp: e.target.value.replace(/\D/g, '') })}/></label>
-      {j.cp.length === 5 && !pueblos.length && <p className="dis-error" role="status" style={{ marginTop: 12 }}>Todavía no llegamos hasta ahí: vamos a 30 km de la tienda como mucho.</p>}
+      {j.cp.length === 5 && !pueblos.length && <p className="dis-error" role="status" style={{ marginTop: 12 }}>Todavía no llegamos hasta ahí. Por ahora trabajamos en Pamplona y alrededores.</p>}
       {pueblos.length > 1 && <label className="jn-campo">Pueblo o barrio<select value={j.pueblo} onChange={(e) => pon({ pueblo: e.target.value })}><option value="">Elige uno</option>{pueblos.map((p) => <option key={p}>{p}</option>)}</select></label>}
       {zona?.zona === 'lejos' && <p className="ayuda">A tu zona vamos los jueves, para juntar las citas.</p>}
       <label className="jn-campo">Dirección<input type="text" autoComplete="street-address" maxLength={160} placeholder="Calle, número y puerta" value={j.direccion} onChange={(e) => pon({ direccion: e.target.value })}/></label>
@@ -52,12 +53,12 @@ function Pedir({ tipo: inicial, datos, hecho, salir }) {
       {tipo === 'servicio' && <><h2>¿Hay setos que recortar?</h2><label className="jn-campo">Metros de seto<input type="text" inputMode="numeric" maxLength={4} placeholder="0" value={j.seto || ''} onChange={(e) => pon({ seto: Number(e.target.value.replace(/\D/g, '')) })}/></label>
         {j.seto > 0 && <Ops etiqueta="Altura del seto" valor={j.altura} opciones={Object.entries(ALTURAS).map(([id, [x]]) => [id, x])} elegir={(altura) => pon({ altura })}/>}</>}
       {t?.visita && <div className="jn-aviso" role="status"><p>{t.visita}</p><button type="button" className="suave" onClick={() => setTipo('visita')}>Pedir una visita</button></div>}
-      {precio !== null && t?.minutos && <div className="jn-precio" role="status"><b>{euros(precio)}</b><span>{textoMinutos(t.minutos)} de {tipo === 'visita' ? 'visita' : 'trabajo'}. Con IVA y desplazamiento.</span></div>}</> },
+      {precio !== null && t?.minutos && <div className="jn-precio" role="status"><b>{euros(precio)}</b><span>{textoMinutos(t.minutos)} de {tipo === 'visita' ? 'visita' : 'trabajo'}. Con IVA y desplazamiento.{descuento > 0 && ` Ya descontados los ${euros(descuento)} de tu visita.`}</span></div>}</> },
     { titulo: '¿Qué día te va bien?', listo: inicio, sigue: () => setPaso(3), dentro: dias && <><p className="ayuda">Reservamos {textoMinutos(t?.minutos || 0)}.</p><Huecos dias={dias} elegido={inicio} elegir={setInicio}/></> },
     { titulo: 'Repasa y confirma', listo: acepta && !falta, sigue: confirmar, boton: ocupado ? 'Enviando…' : 'Confirmar la cita', dentro: inicio && <>
-      <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(inicio)}</dd></div><div><dt>Dónde</dt><dd>{j.direccion}, {j.cp} {j.pueblo}</dd></div><div><dt>Qué</dt><dd>{tipo === 'visita' ? 'Visita para verlo y darte presupuesto' : `Mantenimiento de ${m2} m²${jardin.seto ? ` y ${jardin.seto} m de seto` : ''}`}</dd></div><div><dt>Precio</dt><dd><b>{euros(precio)}</b>, con IVA</dd></div></dl>
+      <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(inicio)}</dd></div><div><dt>Dónde</dt><dd>{j.direccion}, {j.cp} {j.pueblo}</dd></div><div><dt>Qué</dt><dd>{tipo === 'visita' ? 'Visita para verlo y darte presupuesto' : `Mantenimiento de ${m2} m²${jardin.seto ? ` y ${jardin.seto} m de seto` : ''}`}</dd></div><div><dt>Precio</dt><dd><b>{euros(precio)}</b>, con IVA{descuento > 0 && <small>{euros(entero)} menos {euros(descuento)} de tu visita</small>}</dd></div><div><dt>Reserva</dt><dd>{euros(reserva)}{tipo === 'servicio' ? ', dentro del precio' : ''}<small>{tipo === 'visita' ? 'Si luego nos pides el trabajo, te la descontamos' : 'Si sigues adelante, no pagas nada de más'}</small></dd></div></dl>
       <label className="jn-campo">¿Algo que debamos saber?<textarea rows={3} maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)}/></label>
-      <h2>Condiciones</h2><ul className="jn-lista">{CONDICIONES.map((c) => <li key={c}>{c}</li>)}</ul>
+      <h2>Condiciones</h2><ul className="jn-lista">{condicionesDe(reserva).map((c) => <li key={c}>{c}</li>)}</ul><h2>Faltas nuestras: no pagas la reserva</h2><ul className="jn-lista">{Object.values(FALTAS).map((c) => <li key={c}>{c}</li>)}</ul>
       <Casilla marcada={acepta} cambia={setAcepta}>Acepto las condiciones y el precio</Casilla>
       {pideInicio(inicio) && <CasillaPronto marcada={pronto} cambia={setPronto}/>}</> },
   ];
@@ -67,6 +68,20 @@ function Pedir({ tipo: inicial, datos, hecho, salir }) {
     <div className="dis-cuerpo" ref={cuerpo}><h1>{p.titulo}</h1>{p.dentro}</div>
     <div className="dis-pie">{error && <p className="dis-error" role="alert">{error}</p>}<button className="principal" disabled={!p.listo || ocupado} onClick={p.sigue}>{ocupado && paso < 3 ? 'Un momento…' : p.boton || 'Seguir'}</button></div>
   </div>;
+}
+
+/** Los avisos de la cita en este móvil. Son los mismos de la app: uno por móvil. */
+function AvisosCita() {
+  const a = useAvisos(); if (!['apagados', 'encendidos', 'instalar'].includes(a.estado)) return null;
+  return <div className="jn-nota"><b>Avisos en este móvil</b>{a.estado === 'instalar' ? <p>Para recibirlos en iPhone, pulsa compartir en el navegador y elige «Añadir a pantalla de inicio». Abre Selva desde ahí.</p> : <><p>{a.estado === 'encendidos' ? 'Encendidos. Te decimos cuándo salimos, cuándo llegamos y cuándo firmar.' : 'Te decimos cuándo confirmamos, cuándo salimos y cuándo firmar. También, si alguna de tus plantas te necesita.'}</p><button type="button" className="suave" disabled={a.ocupado} onClick={a.estado === 'encendidos' ? a.apagar : a.encender}>{a.estado === 'encendidos' ? 'Apagarlos' : 'Encender los avisos'}</button></>}{a.fallo && <p className="dis-error" role="alert">{a.fallo}</p>}</div>;
+}
+/** Una falta nuestra, de la lista cerrada: la oficina la mira y contesta. */
+function Reclamar({ s, recargar }) {
+  const [abierto_, setAbierto] = useState(false); const [falta, setFalta] = useState(''); const [nota, setNota] = useState(''); const [ocupado, setOcupado] = useState(false); const [error, setError] = useState(''); const r = s.reclamacion;
+  if (r) return <div className="jn-aviso" role="status"><p><b>{r.resuelta_el ? (r.favor ? 'Tienes razón: no pagas la reserva.' : 'Hemos revisado lo que nos contaste.') : 'Lo estamos mirando.'}</b> {r.resuelta_el ? r.respuesta : `Nos dijiste: ${FALTAS[r.falta].toLowerCase()}. Te contestamos aquí.`}</p></div>;
+  if (!puedeReclamar(s)) return null; if (!abierto_) return <button className="suave" style={{ marginTop: 16 }} onClick={() => setAbierto(true)}>{s.estado === 'firmado' ? 'Algo salió mal' : 'No estoy de acuerdo con el cobro'}</button>;
+  return <div style={{ marginTop: 10 }}><h2>¿Qué pasó?</h2><Ops etiqueta="Qué pasó" valor={falta} opciones={Object.entries(FALTAS)} elegir={setFalta}/><label className="jn-campo">Cuéntanoslo<textarea rows={3} maxLength={500} value={nota} onChange={(e) => setNota(e.target.value)}/></label>{error && <p className="dis-error" role="alert">{error}</p>}
+    <button className="principal" style={{ marginTop: 18 }} disabled={!falta || ocupado} onClick={async () => { setOcupado(true); setError(''); try { await pedirServicio('reclamar', { id: s.id, falta, nota }); await recargar(); } catch (e) { setError(e.message); } setOcupado(false); }}>Enviar</button></div>;
 }
 
 const Recorrido = ({ s }) => { const n = PASOS.indexOf(s.estado); return n < 0 ? null : <ol className="jn-pasos">{PASOS.map((p, i) => <li key={p} className={i < n ? 'hecho' : i === n ? 'ahora' : ''} aria-current={i === n ? 'step' : undefined}>{ESTADOS[p]}</li>)}</ol>; };
@@ -84,17 +99,18 @@ function Detalle({ s, recargar, volver }) {
       {modo === 'mover' ? <><Huecos dias={dias} elegido={inicio} elegir={setInicio}/>{inicio && pideInicio(inicio) && <CasillaPronto marcada={pronto} cambia={setPronto}/>}
         <button className="principal" style={{ marginTop: 18 }} disabled={!inicio || ocupado || (pideInicio(inicio) && !pronto)} onClick={() => hacer(async () => { await pedirServicio('mover', { id: s.id, inicio, inicioExpreso: pronto }); await recargar(); setModo(''); setAviso('Cambio pedido. Te avisamos en cuanto lo confirmemos.'); })}>Cambiar la cita</button></> : <>
         {s.estado === 'de_camino' && <p className="jn-texto">Hemos salido a las {horaTexto(enMadrid(s.camino_el).min)}. El viaje dura unos {s.viaje} minutos.</p>}
-        {s.motivo && <p className="jn-texto">{s.motivo}</p>}{aviso && <p className="jn-texto" role="status">{aviso}</p>}
+        {s.motivo && <p className="jn-texto">{s.motivo}</p>}{s.estado === 'cancelado' && s.retenido !== null && <p className="jn-texto"><b>{Number(s.retenido) > 0 ? `Se cobra la reserva, ${euros(s.retenido)}.` : 'No se cobra nada.'}</b></p>}{aviso && <p className="jn-texto" role="status">{aviso}</p>}
         {decide && <><p className="jn-texto">{s.cambio.que}. {s.cambio.nota}</p>{s.cambio.motivo && <p className="jn-texto">{s.cambio.motivo}</p>}<VerFotos fotos={de('distinto')}/><h2>¿Qué hacemos?</h2><OpcionesCambio s={s} valor={decision} elegir={setDecision}/><button className="principal" style={{ marginTop: 18 }} disabled={!decision || ocupado} onClick={() => hacer(async () => { await pedirServicio('decidir', { id: s.id, decision }); await recargar(); })}>Confirmar</button></>}
         {abierto(s) && s.estado !== 'terminado' && !decide && <Recorrido s={s}/>}
         {s.estado === 'terminado' && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/><div style={{ height: 18 }}/></>}
         {s.estado === 'terminado' ? <Firmar s={s} nombre={customer?.nombre || ''} firmar={async (f) => { await pedirServicio('firmar', { id: s.id, ...f }); await recargar(); }}/>
           : s.estado === 'firmado' ? parte && <><DatosParte d={parte.documento}/><p className="jn-texto">{parte.documento.conformidad}</p><img className="jn-firmado" src={parte.firma} alt={`Firma de ${parte.documento.firmante}`}/><p className="ayuda" style={{ marginTop: 6 }}>{parte.documento.firmante}, {cuando(parte.documento.firmado_el)}. {parte.documento.parte}</p></>
-          : !decide && <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd><b>{euros(s.precio)}</b>, con IVA</dd></div></dl>}
+          : !decide && <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd><b>{euros(s.precio)}</b>, con IVA{Number(s.descuento) > 0 && <small>Ya descontados {euros(s.descuento)} de tu visita</small>}</dd></div>{abierto(s) && Number(s.reserva) > 0 && <div><dt>Reserva</dt><dd>{euros(s.reserva)}<small>{s.reserva_estado === 'pagada' ? 'Pagada' : 'Te decimos cómo pagarla antes de ir'}</small></dd></div>}</dl>}
+        <Reclamar s={s} recargar={recargar}/>{['solicitado', 'aceptado', 'de_camino'].includes(s.estado) && <AvisosCita/>}
         {['en_marcha', 'firmado'].includes(s.estado) && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/></>}
-        {puedeCambiar(s) && (modo === 'cancelar' ? <div className="jn-aviso"><p>¿Cancelamos la cita del {cuando(s.inicio)}?</p><button className="principal" disabled={ocupado} onClick={() => hacer(async () => { await pedirServicio('cancelar', { id: s.id }); await recargar(); setModo(''); })}>Sí, cancelarla</button><button className="suave" onClick={() => setModo('')}>No, dejarla</button></div>
-          : <div style={{ marginTop: 16 }}><button className="suave" disabled={ocupado} onClick={mover}>Cambiar día u hora</button><button className="suave" onClick={() => setModo('cancelar')}>Cancelar la cita</button></div>)}
-        {['solicitado', 'aceptado'].includes(s.estado) && !puedeCambiar(s) && <p className="ayuda">Faltan menos de 24 horas. Si necesitas cambiarla, llámanos.</p>}
+        {puedeCancelar(s) && (modo === 'cancelar' ? <div className="jn-aviso"><p>¿Cancelamos la cita del {cuando(s.inicio)}? No se cobra nada.</p><button className="principal" disabled={ocupado} onClick={() => hacer(async () => { await pedirServicio('cancelar', { id: s.id }); await recargar(); setModo(''); })}>Sí, cancelarla</button><button className="suave" onClick={() => setModo('')}>No, dejarla</button></div>
+          : <div style={{ marginTop: 16 }}>{llegamosTarde(s) && <p className="jn-texto">Llegamos tarde. Si ya no te va bien, cancela sin coste.</p>}{puedeCambiar(s) && <button className="suave" disabled={ocupado} onClick={mover}>Cambiar día u hora</button>}<button className="suave" onClick={() => setModo('cancelar')}>Cancelar la cita</button></div>)}
+        {['solicitado', 'aceptado'].includes(s.estado) && !puedeCancelar(s) && <p className="ayuda">Faltan menos de 24 horas. Si necesitas cambiarla, llámanos.</p>}
       </>}
       {error && <p className="dis-error" role="alert" style={{ marginTop: 14 }}>{error}</p>}
     </div>
@@ -114,7 +130,7 @@ export default function Jardineria({ onClose }) {
   if (v.pedir && d) return <Phone><Pedir tipo={v.pedir} datos={d} salir={() => setV({})} hecho={async (id) => { await cargar(); setV({ id }); }}/></Phone>;
   if (s) return <Phone><Detalle key={s.id} s={s} recargar={cargar} volver={() => setV({})}/></Phone>;
   const abiertas = (d?.servicios || []).filter(abierto).sort((a, b) => a.inicio.localeCompare(b.inicio)); const hechas = (d?.servicios || []).filter((x) => !abierto(x)); const meses = gastoPorMes(d?.servicios || []);
-  const fila = (x) => <button key={x.id} className="jn-cita" onClick={() => setV({ id: x.id })}><span><b>{nombreDe(x)}</b><small>{cuando(x.inicio)}</small><em className={`e-${x.estado}`}>{ESTADOS[x.estado]}</em></span><span className="p">{euros(x.estado === 'firmado' ? x.importe : x.precio)}</span><Icon.Chevron size={16}/></button>;
+  const fila = (x) => <button key={x.id} className="jn-cita" onClick={() => setV({ id: x.id })}><span><b>{nombreDe(x)}</b><small>{cuando(x.inicio)}</small><em className={`e-${x.estado}`}>{ESTADOS[x.estado]}</em></span><span className="p">{euros(x.estado === 'firmado' ? x.importe : x.estado === 'cancelado' ? x.retenido || 0 : x.precio)}</span><Icon.Chevron size={16}/></button>;
   return <Phone><div className="dis">
     <div className="dis-cab"><button aria-label="Volver" onClick={onClose}><Icon.ArrowLeft size={22}/></button><span style={{ flex: 1 }}/></div>
     <div className="dis-cuerpo">

@@ -44,6 +44,15 @@ export function precioDe(tipo, minutos, zona, t) {
   const lejos = zona === 'lejos'; if (tipo === 'visita') return Number(lejos ? t.visita_lejos : t.visita_cerca);
   return Math.round(minutos / 60 * Number(t.hora) + Number(lejos ? t.salida_lejos : t.salida_cerca));
 }
+/** La reserva de cada cita: lo que vale ir hasta allí y el tiempo de quien va. Va dentro del precio. */
+export const reservaDe = (zona, t, precio) => Math.min(precioDe('visita', VISITA_MIN, zona, t), precio);
+/** La visita ya hecha se descuenta del trabajo que salga de ella, si se pide antes de estos días y en el mismo sitio. */
+export const DIAS_DESCUENTO = 90;
+const mismo = (x) => [x?.cp, x?.pueblo, x?.direccion].map((v) => String(v || '').trim().toLowerCase()).join('|');
+/** visitas: firmadas y sin descontar todavía. Devuelve { id, importe } o null. */
+export function descuentoDe(tipo, j, visitas = [], ahora = Date.now()) {
+  if (tipo !== 'servicio') return null; const v = visitas.find((x) => mismo(x.jardin) === mismo(j) && Number(x.importe) > 0 && ahora - new Date(x.firmado_el) < DIAS_DESCUENTO * 86400000); return v ? { id: v.id, importe: Number(v.importe) } : null;
+}
 /** Cuánto se desvía lo real de lo calculado. Con menos de cinco servicios no dice nada. */
 export function desviacion(hechos) {
   const r = hechos.filter((h) => h.calculado > 0 && h.reales > 0).map((h) => h.reales / h.calculado).sort((a, b) => a - b); if (r.length < 5) return null;
@@ -105,6 +114,34 @@ export const pendienteDeCambio = (s) => s.cambio?.decision === null;
 export const HORAS_CAMBIO = 24;
 export const puedeCambiar = (s, ahora = Date.now()) => ['solicitado', 'aceptado'].includes(s.estado) && +new Date(s.inicio) - ahora >= HORAS_CAMBIO * 3600000;
 
+// ─── Cuándo se cobra la reserva si la cita no se hace ───
+export const TARDE_MIN = 30; export const ESPERA_MIN = 15; export const DIAS_DESISTIR = 14; export const DIAS_RECLAMAR = 30;
+/** Por qué cancela el equipo: [texto, ¿se cobra?]. */
+export const CAUSAS = { ausente: ['No hay nadie, o no se puede entrar', true], cliente: ['El cliente no quiere seguir', true], tiempo: ['Llueve, hiela o hace mucho viento', false], nosotros: ['No podemos ir, o nos falta algo', false] };
+/** Lo mide la app: la hora acordada contra la hora a la que el jardinero dice que ha llegado. Si no ha llegado, contra ahora. */
+export const llegamosTarde = (s, ahora = Date.now()) => ['aceptado', 'de_camino', 'en_casa'].includes(s.estado) && (s.llegado_el ? +new Date(s.llegado_el) : +ahora) - new Date(s.inicio) > TARDE_MIN * 60000;
+export const esperaCumplida = (s, ahora = Date.now()) => s.estado === 'en_casa' && +ahora - new Date(s.llegado_el) >= ESPERA_MIN * 60000;
+/** Lo que se cobra al cancelar, en euros. Antes de salir, los 14 días de la ley mandan sobre la regla de las 24 horas. */
+export function cobroDe(s, causa, ahora = Date.now()) {
+  if (!CAUSAS[causa]?.[1] || llegamosTarde(s, ahora) || s.estado === 'solicitado') return 0;
+  if (s.estado === 'aceptado' && (+new Date(s.inicio) - ahora >= HORAS_CAMBIO * 3600000 || ahora - new Date(s.pedido_el) < DIAS_DESISTIR * 86400000)) return 0;
+  return Number(s.reserva);
+}
+/** El cliente cancela solo desde la app con 24 horas, o cuando no hemos llegado a la hora. */
+export const puedeCancelar = (s, ahora = Date.now()) => puedeCambiar(s, ahora) || (['aceptado', 'de_camino'].includes(s.estado) && llegamosTarde(s, ahora));
+/** Faltas nuestras: con cualquiera de ellas, la reserva no se cobra. Son hechos que se pueden comprobar. */
+export const FALTAS = {
+  tarde: `Llegamos más de ${TARDE_MIN} minutos tarde`, no_vamos: 'No vamos, o cancelamos nosotros', equipo: 'Nos falta una máquina o se rompe, y no podemos hacer el trabajo', precio: 'Te pedimos más de lo que aceptaste, o empezamos sin tu permiso',
+  trato: 'Te insultamos, te gritamos o te faltamos al respeto', dano: 'Causamos un daño en tu casa o en tu jardín', trabajo: 'No hacemos lo que dice el parte',
+};
+export const puedeReclamar = (s, ahora = Date.now()) => !s.reclamacion && ((s.estado === 'cancelado' && Number(s.retenido) > 0) || s.estado === 'firmado') && ahora - new Date(s.cerrado_el) < DIAS_RECLAMAR * 86400000;
+/** El dinero que falta por mover a mano mientras la app no cobra: { que: 'cobrar' | 'devolver', importe } o null. */
+export function dineroPendiente(s) {
+  if (s.estado === 'firmado') return s.reclamacion?.favor && s.reserva_estado === 'pagada' ? { que: 'devolver', importe: Number(s.reserva) } : null; // el parte firmado no se toca: solo se devuelve
+  if (s.estado !== 'cancelado') return null; const cobra = Number(s.retenido) > 0;
+  if (cobra && s.reserva_estado === 'pendiente' && !(s.reclamacion && !s.reclamacion.resuelta_el)) return { que: 'cobrar', importe: Number(s.retenido) }; if (!cobra && s.reserva_estado === 'pagada') return { que: 'devolver', importe: Number(s.reserva) }; return null;
+}
+
 /** Lo gastado, por meses: [{ mes: '2027-05', total, servicios }], el más reciente primero. Solo lo firmado. */
 export function gastoPorMes(servicios) {
   const m = new Map();
@@ -113,14 +150,19 @@ export function gastoPorMes(servicios) {
 }
 
 // ─── Condiciones y parte de trabajo ───
-// BORRADOR: lo revisa el abogado antes de abrir el servicio a los clientes. Si cambia el texto, cambiar también la versión.
-export const CONDICIONES_VERSION = '2027-01-borrador';
-export const CONDICIONES = [
+// BORRADOR: lo tiene que revisar el abogado. Si cambia el texto, cambiar también la versión: cada cita guarda la que aceptó el cliente.
+export const CONDICIONES_VERSION = '2027-01-2-borrador';
+const enEuros = (n) => `${Number(n).toLocaleString('es-ES', { maximumFractionDigits: 2 })}\u00a0€`;
+export const condicionesDe = (reserva) => [
   'El precio incluye la mano de obra, el desplazamiento y el IVA. No incluye plantas ni materiales.',
-  'Es el precio para el jardín que has descrito. Si al llegar es distinto, te enseñamos fotos y el precio nuevo antes de empezar, y decides tú.',
-  'Hacemos fotos del jardín antes y después del trabajo. Las ves tú en la app y las guarda nuestro equipo.',
-  'Puedes cambiar o cancelar gratis hasta 24 horas antes.',
+  `Cada cita lleva una reserva de ${enEuros(reserva)}: es lo que vale ir hasta allí y el tiempo de quien va. Está dentro del precio, no es un pago de más. Antes de ir te decimos cómo pagarla.`,
+  `Si es una visita y en ${DIAS_DESCUENTO} días nos pides el trabajo, te la descontamos.`,
+  `Puedes cambiar o cancelar gratis hasta ${HORAS_CAMBIO} horas antes. Después, la reserva no se devuelve. Tampoco si no hay nadie a los ${ESPERA_MIN} minutos de llegar, o si decides no seguir con el jardinero ya en tu casa.`,
+  'No pagas la reserva si la falta es nuestra. Son las que tienes en la lista de abajo.',
+  `Por ley tienes ${DIAS_DESISTIR} días desde que reservas para echarte atrás sin dar motivos. Si nos pides ir antes y ya hemos salido, pagas solo la parte hecha: la reserva.`,
+  'El precio es para el jardín que has descrito. Si al llegar es distinto, te enseñamos fotos y el precio nuevo antes de empezar, y decides tú.',
   'Si llueve, hiela o hace mucho viento, buscamos otro día sin coste.',
+  'Hacemos fotos del jardín antes y después del trabajo. Las ves tú en la app y las guarda nuestro equipo.',
   'No hacemos talas, trabajos en altura ni tratamientos con fitosanitarios.',
   'Al terminar, firmas el parte con lo que se ha hecho y te lo mandamos a tu correo.',
 ];

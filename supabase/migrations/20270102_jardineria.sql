@@ -87,6 +87,10 @@ CREATE TABLE public.servicios_jardin (
   condiciones text NOT NULL, inicio_expreso boolean NOT NULL DEFAULT false, pedido_el timestamptz NOT NULL DEFAULT now(),
   aceptado_el timestamptz, camino_el timestamptz, llegado_el timestamptz, empezado_el timestamptz, terminado_el timestamptz, firmado_el timestamptz, cerrado_el timestamptz, motivo text CHECK (length(motivo) <= 300),
   cambio jsonb, -- si el jardín no era como en la solicitud: qué, notas, precio y tiempo nuevos, y lo que decidió el cliente
+  -- La reserva es el desplazamiento y el tiempo de quien va: va dentro del precio. «retenido» es lo que se cobra de ella si la cita se cancela (0, nada).
+  reserva numeric(8,2) NOT NULL DEFAULT 0 CHECK (reserva >= 0 AND reserva <= precio), reserva_estado text NOT NULL DEFAULT 'pendiente' CHECK (reserva_estado IN ('pendiente', 'pagada', 'devuelta')),
+  retenido numeric(8,2) CHECK (retenido >= 0 AND retenido <= reserva), causa text CHECK (causa IN ('ausente', 'cliente', 'tiempo', 'nosotros', 'tarde')), reclamacion jsonb,
+  visita_id uuid REFERENCES public.servicios_jardin(id) ON DELETE SET NULL, descuento numeric(8,2) NOT NULL DEFAULT 0 CHECK (descuento >= 0), -- la visita que se descuenta de este trabajo
   precio_pedido numeric(8,2), sin_fotos text CHECK (length(sin_fotos) <= 200),
   hecho text[] NOT NULL DEFAULT '{}', resumen text CHECK (length(resumen) <= 1000), importe numeric(8,2) CHECK (importe >= 0 AND importe <= precio),
   documento jsonb, huella text, firma text CHECK (length(firma) <= 200000), email_el timestamptz,
@@ -96,6 +100,8 @@ CREATE TABLE public.servicios_jardin (
 );
 CREATE INDEX servicios_jardin_cliente_idx ON public.servicios_jardin (customer_id, inicio DESC);
 CREATE INDEX servicios_jardin_jardin_idx ON public.servicios_jardin (jardin_id);
+-- Cada visita se descuenta una sola vez.
+CREATE UNIQUE INDEX servicios_jardin_visita_key ON public.servicios_jardin (visita_id) WHERE estado NOT IN ('rechazado', 'cancelado');
 CREATE INDEX servicios_jardin_inicio_idx ON public.servicios_jardin (inicio);
 
 -- Fotos del servicio. El archivo está en la carpeta privada «servicios»: cliente/servicio/foto.jpg.
@@ -118,10 +124,10 @@ BEGIN
 END $$;
 CREATE TRIGGER trg_fotos_firmadas BEFORE INSERT OR UPDATE OR DELETE ON public.servicio_fotos FOR EACH ROW EXECUTE FUNCTION public.fotos_firmadas_no_cambian();
 
--- Lo firmado no se toca: ni el parte, ni la firma, ni el precio. Solo se apunta cuándo salió el correo.
+-- Lo firmado no se toca: ni el parte, ni la firma, ni el precio. Solo se apunta cuándo salió el correo, si la reserva está pagada y si el cliente reclama.
 CREATE FUNCTION public.parte_firmado_no_cambia() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
-  IF OLD.estado = 'firmado' AND (to_jsonb(NEW) - 'email_el' - 'jardin_id') IS DISTINCT FROM (to_jsonb(OLD) - 'email_el' - 'jardin_id') THEN RAISE EXCEPTION 'Un parte firmado no se puede cambiar'; END IF;
+  IF OLD.estado = 'firmado' AND (to_jsonb(NEW) - '{email_el,jardin_id,visita_id,reserva_estado,reclamacion}'::text[]) IS DISTINCT FROM (to_jsonb(OLD) - '{email_el,jardin_id,visita_id,reserva_estado,reclamacion}'::text[]) THEN RAISE EXCEPTION 'Un parte firmado no se puede cambiar'; END IF;
   RETURN NEW;
 END $$;
 CREATE TRIGGER trg_parte_firmado BEFORE UPDATE ON public.servicios_jardin FOR EACH ROW EXECUTE FUNCTION public.parte_firmado_no_cambia();
