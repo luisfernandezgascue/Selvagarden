@@ -123,7 +123,7 @@ function SyncButton() {
   );
 }
 
-export default function Yo({ onTab, onJardines, onFotosIA, onCumpleanos, onAgenda, onAvisos }) {
+export default function Yo({ onTab, onJardines, onFotosIA, onCumpleanos, onAgenda, onJornada, onAvisos }) {
   const { customer, favoritos, setFavOpen } = useCustomer();
   const [orders, setOrders] = useState([]);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -190,6 +190,7 @@ export default function Yo({ onTab, onJardines, onFotosIA, onCumpleanos, onAgend
           </button>
         </div>
 
+        {customer?.es_jardinero && <><SectionHeader title="Mi trabajo"/><div style={{ padding: '0 14px' }}><MenuRow icon="🧤" text="Mi jornada" sub="Mis citas de jardinería" onClick={onJornada}/></div></>}
         <SectionHeader title="Mi cuenta"/>
         <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <MenuRow

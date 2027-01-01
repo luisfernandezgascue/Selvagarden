@@ -2,25 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Phone } from '../components';
 import { Icon } from '../icons';
 import { useCustomer } from '../context/CustomerContext';
-import { ALTURAS, CESPED, CONDICIONES, ESTADOS, ESTADOS_JARDIN, PASOS, abierto, calcularTiempo, diaTexto, enMadrid, gastoPorMes, horaTexto, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe, VISITA_MIN } from '../lib/jardineria';
+import { ALTURAS, CESPED, CONDICIONES, ESTADOS, ESTADOS_JARDIN, PASOS, abierto, calcularTiempo, diaTexto, enMadrid, gastoPorMes, horaTexto, pendienteDeCambio, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe, VISITA_MIN } from '../lib/jardineria';
 import { pedirServicio } from '../lib/servicios-datos';
 import { euros } from '../lib/precio';
 import { DatosParte, Firmar } from './Firma';
+import { Huecos } from './Huecos';
+import { OpcionesCambio } from './CitaEquipo';
+import { VerFotos, useFotos } from './FotosServicio';
 
 const cuando = (iso) => { const m = enMadrid(iso); return `${diaTexto(m.dia)}, ${horaTexto(m.min)}`; };
 const nombreDe = (s) => (s.tipo === 'visita' ? 'Visita a tu jardín' : 'Servicio de jardinería');
 const mesTexto = (mes) => { const t = diaTexto(`${mes}-15`, { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 const Ops = ({ valor, opciones, elegir, etiqueta }) => <div className="dis-ops" role="group" aria-label={etiqueta}>{opciones.map(([id, t, sub]) => <button key={id} type="button" className="dis-op" aria-pressed={valor === id} onClick={() => elegir(id)}><span>{t}{sub && <small>{sub}</small>}</span></button>)}</div>;
 
-/** Días y horas libres. Lo usan el cliente, para pedir o cambiar, y el equipo, para mover. */
-export function Huecos({ dias, elegido, elegir }) {
-  const [dia, setDia] = useState(() => (elegido && enMadrid(elegido).dia) || dias[0]?.dia); const horas = dias.find((d) => d.dia === dia)?.horas || [];
-  if (!dias.length) return <p className="ayuda">No queda ningún hueco en las próximas semanas.</p>;
-  return <>
-    <div className="jn-dias" role="group" aria-label="Día">{dias.map((d) => <button key={d.dia} type="button" aria-pressed={d.dia === dia} aria-label={diaTexto(d.dia)} onClick={() => { setDia(d.dia); elegir(null); }}><small>{diaTexto(d.dia, { weekday: 'short' })}</small><b>{Number(d.dia.slice(8))}</b><small>{diaTexto(d.dia, { month: 'short' })}</small></button>)}</div>
-    <div className="jn-horas" role="group" aria-label="Hora">{horas.map((h) => <button key={h.inicio} type="button" aria-pressed={h.inicio === elegido} onClick={() => elegir(h.inicio)}>{horaTexto(h.min)}</button>)}</div>
-  </>;
-}
 const Casilla = ({ marcada, cambia, children }) => <label className="jn-casilla"><input type="checkbox" checked={marcada} onChange={(e) => cambia(e.target.checked)}/><span>{children}</span></label>;
 const CasillaPronto = (p) => <Casilla {...p}>Quiero que vengáis antes de que pasen los 14 días que tengo para echarme atrás. Entiendo que, una vez hecho el trabajo, ya no puedo.</Casilla>;
 
@@ -78,11 +72,11 @@ function Pedir({ tipo: inicial, datos, hecho, salir }) {
 const Recorrido = ({ s }) => { const n = PASOS.indexOf(s.estado); return n < 0 ? null : <ol className="jn-pasos">{PASOS.map((p, i) => <li key={p} className={i < n ? 'hecho' : i === n ? 'ahora' : ''} aria-current={i === n ? 'step' : undefined}>{ESTADOS[p]}</li>)}</ol>; };
 
 function Detalle({ s, recargar, volver }) {
-  const { customer } = useCustomer(); const [modo, setModo] = useState(''); const [parte, setParte] = useState(null); const [dias, setDias] = useState(null); const [inicio, setInicio] = useState(null); const [pronto, setPronto] = useState(false); const [ocupado, setOcupado] = useState(false); const [error, setError] = useState(''); const [aviso, setAviso] = useState('');
+  const { customer } = useCustomer(); const [modo, setModo] = useState(''); const [parte, setParte] = useState(null); const [dias, setDias] = useState(null); const [inicio, setInicio] = useState(null); const [pronto, setPronto] = useState(false); const [ocupado, setOcupado] = useState(false); const [error, setError] = useState(''); const [aviso, setAviso] = useState(''); const [decision, setDecision] = useState(''); const { fotos } = useFotos(s, false); const de = (fase) => fotos.filter((f) => f.fase === fase); const decide = s.estado === 'en_casa' && pendienteDeCambio(s);
   useEffect(() => { let vivo = true; if (s.estado === 'firmado') pedirServicio('parte', { id: s.id }).then((r) => { if (vivo) setParte(r); }).catch((e) => { if (vivo) setError(e.message); }); return () => { vivo = false; }; }, [s.id, s.estado]);
   async function hacer(f) { setOcupado(true); setError(''); try { await f(); } catch (e) { setError(e.message); } setOcupado(false); }
   const mover = () => hacer(async () => { setDias((await pedirServicio('huecos', { id: s.id })).dias); setInicio(null); setModo('mover'); });
-  const titulo = { solicitado: 'Lo estamos mirando', aceptado: 'Cita confirmada', de_camino: 'Vamos de camino', en_marcha: 'Estamos en tu jardín', terminado: 'Firma el parte', firmado: 'Trabajo terminado', rechazado: 'No podemos ir ese día', cancelado: 'Cita cancelada' }[s.estado];
+  const titulo = { solicitado: 'Lo estamos mirando', aceptado: 'Cita confirmada', de_camino: 'Vamos de camino', en_casa: decide ? 'Tu jardín no es como lo describiste' : 'Ya estamos en tu casa', en_marcha: 'Estamos en tu jardín', terminado: 'Firma el parte', firmado: 'Trabajo terminado', rechazado: 'No podemos ir ese día', cancelado: 'Cita cancelada' }[s.estado];
   return <div className="dis">
     <div className="dis-cab"><button aria-label="Volver" onClick={() => (modo ? setModo('') : volver())}><Icon.ArrowLeft size={22}/></button><span style={{ flex: 1 }}/></div>
     <div className="dis-cuerpo">
@@ -91,10 +85,13 @@ function Detalle({ s, recargar, volver }) {
         <button className="principal" style={{ marginTop: 18 }} disabled={!inicio || ocupado || (pideInicio(inicio) && !pronto)} onClick={() => hacer(async () => { await pedirServicio('mover', { id: s.id, inicio, inicioExpreso: pronto }); await recargar(); setModo(''); setAviso('Cambio pedido. Te avisamos en cuanto lo confirmemos.'); })}>Cambiar la cita</button></> : <>
         {s.estado === 'de_camino' && <p className="jn-texto">Hemos salido a las {horaTexto(enMadrid(s.camino_el).min)}. El viaje dura unos {s.viaje} minutos.</p>}
         {s.motivo && <p className="jn-texto">{s.motivo}</p>}{aviso && <p className="jn-texto" role="status">{aviso}</p>}
-        {abierto(s) && s.estado !== 'terminado' && <Recorrido s={s}/>}
+        {decide && <><p className="jn-texto">{s.cambio.que}. {s.cambio.nota}</p>{s.cambio.motivo && <p className="jn-texto">{s.cambio.motivo}</p>}<VerFotos fotos={de('distinto')}/><h2>¿Qué hacemos?</h2><OpcionesCambio s={s} valor={decision} elegir={setDecision}/><button className="principal" style={{ marginTop: 18 }} disabled={!decision || ocupado} onClick={() => hacer(async () => { await pedirServicio('decidir', { id: s.id, decision }); await recargar(); })}>Confirmar</button></>}
+        {abierto(s) && s.estado !== 'terminado' && !decide && <Recorrido s={s}/>}
+        {s.estado === 'terminado' && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/><div style={{ height: 18 }}/></>}
         {s.estado === 'terminado' ? <Firmar s={s} nombre={customer?.nombre || ''} firmar={async (f) => { await pedirServicio('firmar', { id: s.id, ...f }); await recargar(); }}/>
           : s.estado === 'firmado' ? parte && <><DatosParte d={parte.documento}/><p className="jn-texto">{parte.documento.conformidad}</p><img className="jn-firmado" src={parte.firma} alt={`Firma de ${parte.documento.firmante}`}/><p className="ayuda" style={{ marginTop: 6 }}>{parte.documento.firmante}, {cuando(parte.documento.firmado_el)}. {parte.documento.parte}</p></>
-          : <dl className="mp-datos jn-datos" style={{ marginTop: 18 }}><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd><b>{euros(s.precio)}</b>, con IVA</dd></div></dl>}
+          : !decide && <dl className="mp-datos jn-datos"><div><dt>Cuándo</dt><dd>{cuando(s.inicio)}</dd></div><div><dt>Dónde</dt><dd>{s.jardin.direccion}, {s.jardin.cp} {s.jardin.pueblo}</dd></div><div><dt>Duración</dt><dd>{textoMinutos(s.minutos)}</dd></div><div><dt>Precio</dt><dd><b>{euros(s.precio)}</b>, con IVA</dd></div></dl>}
+        {['en_marcha', 'firmado'].includes(s.estado) && <><VerFotos titulo="Antes" fotos={de('antes')}/><VerFotos titulo="Después" fotos={de('despues')}/></>}
         {puedeCambiar(s) && (modo === 'cancelar' ? <div className="jn-aviso"><p>¿Cancelamos la cita del {cuando(s.inicio)}?</p><button className="principal" disabled={ocupado} onClick={() => hacer(async () => { await pedirServicio('cancelar', { id: s.id }); await recargar(); setModo(''); })}>Sí, cancelarla</button><button className="suave" onClick={() => setModo('')}>No, dejarla</button></div>
           : <div style={{ marginTop: 16 }}><button className="suave" disabled={ocupado} onClick={mover}>Cambiar día u hora</button><button className="suave" onClick={() => setModo('cancelar')}>Cancelar la cita</button></div>)}
         {['solicitado', 'aceptado'].includes(s.estado) && !puedeCambiar(s) && <p className="ayuda">Faltan menos de 24 horas. Si necesitas cambiarla, llámanos.</p>}
@@ -110,7 +107,7 @@ export default function Jardineria({ onClose }) {
   const cargar = useCallback(async () => { try { setD(await pedirServicio('ver')); setError(''); } catch (e) { setError(e.message); } }, []);
   useEffect(() => { cargar(); }, [cargar]);
   // El día de la cita se mira cada medio minuto; y siempre al volver a la app.
-  const viva = d?.servicios?.some((s) => ['de_camino', 'en_marcha'].includes(s.estado) || (s.estado === 'aceptado' && enMadrid(s.inicio).dia === enMadrid(Date.now()).dia));
+  const viva = d?.servicios?.some((s) => ['de_camino', 'en_casa', 'en_marcha'].includes(s.estado) || (s.estado === 'aceptado' && enMadrid(s.inicio).dia === enMadrid(Date.now()).dia));
   useEffect(() => { const ver = () => { if (document.visibilityState === 'visible') cargar(); }; document.addEventListener('visibilitychange', ver); const i = viva && setInterval(ver, 30000); return () => { document.removeEventListener('visibilitychange', ver); clearInterval(i); }; }, [cargar, viva]);
 
   const s = v.id && d?.servicios?.find((x) => x.id === v.id);

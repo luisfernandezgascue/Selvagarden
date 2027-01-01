@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAMBIOS, CONDICIONES, TAREAS, calcularTiempo, desviacion, enMadrid, finDe, gastoPorMes, huecos, instante, minutosViaje, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe } from '../src/lib/jardineria.js';
+import { CAMBIOS, CONDICIONES, DIFERENCIAS, FASES, PASOS, TAREAS, pendienteDeCambio, calcularTiempo, desviacion, enMadrid, finDe, gastoPorMes, huecos, instante, minutosViaje, pideInicio, precioDe, puedeCambiar, pueblosDe, textoMinutos, zonaDe } from '../src/lib/jardineria.js';
 import { correoParte, documentoDe, huellaDe } from '../api/_lib/jardineria.js';
 import { crearServicios } from '../api/servicios.js';
 
@@ -27,13 +27,13 @@ test('jardinería: la hora es la de Madrid, también en los cambios de hora', ()
 });
 
 test('jardinería: los huecos respetan antelación, festivos, comida, cierre y las citas de otros con su viaje', () => {
-  const ahora = '2027-05-10T08:00:00Z'; const pedir = (x) => huecos({ minutos: 120, viaje: 20, zona: 'cerca', ajustes: A, jardineros: ['a'], ahora, ...x }); const r = pedir();
+  const ahora = '2027-05-10T08:00:00Z'; const pedir = (x) => huecos({ minutos: 120, viaje: 20, zona: 'cerca', ajustes: A, jardineros: [{ id: 'a' }], ahora, ...x }); const r = pedir();
   assert.equal(r[0].dia, '2027-05-12'); assert.equal(r[0].horas[0].min, 600); assert.ok(r.every((d) => ![0, 6].includes(new Date(`${d.dia}T12:00Z`).getUTCDay())));
   assert.ok(r[1].horas.every((h) => finDe(h.min, 120, A) <= 1050 && !(h.min >= 840 && h.min < 900)));
   assert.ok(!pedir({ cerrados: ['2027-05-13'] }).some((d) => d.dia === '2027-05-13')); assert.ok(pedir({ zona: 'lejos' }).every((d) => new Date(`${d.dia}T12:00Z`).getUTCDay() === 4));
   const ocupados = [{ jardinero: 'a', desde: instante('2027-05-13', 580), hasta: instante('2027-05-13', 740) }]; const j = pedir({ ocupados }).find((d) => d.dia === '2027-05-13').horas.map((h) => h.min);
   assert.equal(j[0], 780); // acaba la otra a las 12:20 con su viaje; 20 minutos más para llegar: la primera, a las 13:00
-  assert.equal(pedir({ ocupados, jardineros: ['a', 'b'] }).find((d) => d.dia === '2027-05-13').horas[0].min, 510); // con otro jardinero libre, sí
+  assert.equal(pedir({ ocupados, jardineros: [{ id: 'a' }, { id: 'b' }] }).find((d) => d.dia === '2027-05-13').horas[0].min, 510); // con otro jardinero libre, sí
 });
 
 test('jardinería: gasto por mes, cambios a tiempo, desistimiento y corrección del cálculo', () => {
@@ -52,7 +52,7 @@ test('jardinería: el parte firmado lleva una huella que cambia si se toca algo,
 });
 
 test('jardinería: los datos de los clientes solo los toca el servidor, y nace cerrada', () => {
-  for (const t of ['jardineria_ajustes', 'jardineros', 'jardineria_cerrados', 'jardines', 'servicios_jardin']) assert.ok(sql.includes(`'${t}'`), t);
+  for (const t of ['jardineria_ajustes', 'jardineros', 'jardineros_ausencias', 'jardineria_cerrados', 'jardines', 'servicios_jardin', 'servicio_fotos']) assert.ok(sql.includes(`'${t}'`), t);
   assert.match(sql, /REVOKE ALL ON public\.%I FROM PUBLIC, anon, authenticated/); assert.doesNotMatch(sql, /TO (anon|authenticated)/); assert.match(sql, /abierto boolean NOT NULL DEFAULT false/); assert.match(sql, /EXCLUDE USING gist/);
   for (const [, a] of Object.values(CAMBIOS)) assert.ok(sql.includes(`'${a}'`), a); assert.ok(TAREAS.length && CONDICIONES.some((c) => /fitosanitarios/.test(c)));
 });
@@ -63,5 +63,19 @@ test('jardinería: sin cuenta no responde, y mientras esté cerrada un cliente n
   const db = { auth: { getUser: async (t) => ({ data: { user: t === 'buena' ? { id: 'u' } : null } }) }, from: (t) => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, then: (si) => si({ data: tablas[t] }) }; return q; } };
   const llamar = async (accion, token) => { const r = { status(c) { r.codigo = c; return r; }, json(b) { r.cuerpo = b; return r; } }; await crearServicios({ db: () => db })({ method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: { accion } }, r); return r; };
   assert.equal((await llamar('ver')).codigo, 401); assert.deepEqual((await llamar('ver', 'buena')).cuerpo, { abierto: false });
-  for (const a of ['pedir', 'huecos', 'agenda', 'aceptar', 'firmar']) assert.equal((await llamar(a, 'buena')).codigo, 403, a);
+  for (const a of ['pedir', 'huecos', 'agenda', 'aceptar', 'firmar', 'config', 'config_guardar', 'jardinero_guardar', 'foto_pedir', 'distinto', 'decidir', 'asignar']) assert.equal((await llamar(a, 'buena')).codigo, 403, a);
+});
+
+test('jardinería: cada jardinero, con su horario y sus ausencias; lo que no tiene puesto es lo general', () => {
+  const ahora = '2027-05-10T08:00:00Z'; const de = (...jardineros) => huecos({ minutos: 120, viaje: 20, zona: 'cerca', ajustes: A, jardineros, ahora }); const mins = (r, dia) => r.find((d) => d.dia === dia)?.horas.map((h) => h.min) || [];
+  const sabados = { id: 's', dias: [6], abre: 540, cierra: 780 }; assert.deepEqual(de(sabados).map((d) => d.dia), ['2027-05-15', '2027-05-22', '2027-05-29']); assert.deepEqual(mins(de(sabados), '2027-05-15'), [540, 570, 600, 630, 660]);
+  assert.equal(mins(de({ id: 'g' }, sabados), '2027-05-13')[0], 510); assert.equal(mins(de({ id: 'g' }, sabados), '2027-05-15')[0], 540); // se juntan sin mezclarse: el sábado manda el horario del sábado
+  const fuera = { id: 'g', ausencias: [{ desde: '2027-05-13', hasta: '2027-05-14' }] }; assert.deepEqual(mins(de(fuera), '2027-05-13'), []); assert.deepEqual(mins(de(fuera), '2027-05-14'), []); assert.ok(mins(de(fuera), '2027-05-17').length); assert.ok(mins(de(fuera, { id: 'h' }), '2027-05-13').length);
+  assert.deepEqual(de(), []);
+});
+
+test('jardinería: no se empieza sin llegar, las fotos van en su momento y un cambio pendiente se reconoce', () => {
+  assert.deepEqual(CAMBIOS.empezar[0], ['en_casa']); assert.ok(PASOS.indexOf('en_casa') === PASOS.indexOf('de_camino') + 1); assert.deepEqual(FASES, { antes: ['en_casa'], distinto: ['en_casa'], despues: ['en_marcha'] }); assert.ok(DIFERENCIAS.includes('Otra cosa'));
+  assert.ok(pendienteDeCambio({ cambio: { decision: null } })); assert.ok(!pendienteDeCambio({ cambio: { decision: 'acepta' } })); assert.ok(!pendienteDeCambio({ cambio: null })); assert.ok(!pendienteDeCambio({}));
+  for (const fase of Object.keys(FASES)) assert.ok(sql.includes(`'${fase}'`), fase); assert.match(sql, /'servicios', 'servicios', false, 2097152/); // carpeta privada
 });

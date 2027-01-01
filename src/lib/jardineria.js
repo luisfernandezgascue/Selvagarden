@@ -63,20 +63,22 @@ const diaSemana = (dia) => new Date(`${dia}T12:00:00Z`).getUTCDay() || 7; // 1 l
 /** A qué hora acaba un trabajo que empieza en ese minuto: si pisa la comida, se alarga lo que dura la comida. */
 export const finDe = (ini, minutos, a) => (ini < a.comida_fin && ini + minutos > a.comida_ini ? ini + minutos + a.comida_fin - a.comida_ini : ini + minutos);
 /**
- * Huecos libres: [{ dia, horas: [{ min, inicio, fin }] }]. ocupados: [{ jardinero, desde, hasta }] con el viaje dentro. jardineros: ids.
+ * Huecos libres: [{ dia, horas: [{ min, inicio, fin }] }]. ocupados: [{ jardinero, desde, hasta }] con el viaje dentro.
+ * jardineros: [{ id, dias, abre, cierra, ausencias: [{ desde, hasta }] }]. Lo que un jardinero no tenga puesto es lo general.
  * Cada cita reserva el viaje de ida y el de vuelta. Las de lejos solo van en sus días, para juntarlas.
  */
 export function huecos({ minutos, viaje, zona, ajustes: a, cerrados = [], ocupados = [], jardineros, ahora = Date.now() }) {
-  const desde = +new Date(ahora) + a.antelacion_h * 3600000; const hoy = enMadrid(ahora).dia; const r = [];
-  const libre = (ini, fin) => jardineros.some((j) => !ocupados.some((o) => o.jardinero === j && +new Date(o.desde) < fin && +new Date(o.hasta) > ini));
+  const desde = +new Date(ahora) + a.antelacion_h * 3600000; const hoy = enMadrid(ahora).dia; const r = []; if (!jardineros.length) return r;
+  const abre = (j) => j.abre ?? a.abre; const cierra = (j) => j.cierra ?? a.cierra; const primera = Math.min(...jardineros.map(abre)); const ultima = Math.max(...jardineros.map(cierra));
   for (let n = 0; n <= a.dias_vista; n++) {
-    const dia = sumarDias(hoy, n); if (!(zona === 'lejos' ? a.dias_lejos : a.dias).includes(diaSemana(dia)) || cerrados.includes(dia)) continue;
-    const horas = [];
-    for (let min = a.abre; min < a.cierra; min += 30) {
+    const dia = sumarDias(hoy, n); const d = diaSemana(dia); if (cerrados.includes(dia) || (zona === 'lejos' && !a.dias_lejos.includes(d))) continue;
+    const trabajan = jardineros.filter((j) => (j.dias || a.dias).includes(d) && !(j.ausencias || []).some((x) => x.desde <= dia && x.hasta >= dia)); const horas = [];
+    for (let min = primera; min < ultima && trabajan.length; min += 30) {
       if (min >= a.comida_ini && min < a.comida_fin) continue;
-      const acaba = finDe(min, minutos, a); if (acaba > a.cierra) break;
-      const ini = +instante(dia, min); const fin = +instante(dia, acaba); if (ini < desde || !libre(ini - viaje * 60000, fin + viaje * 60000)) continue;
-      horas.push({ min, inicio: new Date(ini).toISOString(), fin: new Date(fin).toISOString() });
+      const acaba = finDe(min, minutos, a); if (acaba > ultima) break;
+      const ini = +instante(dia, min); const fin = +instante(dia, acaba); if (ini < desde) continue;
+      const libre = trabajan.some((j) => min >= abre(j) && acaba <= cierra(j) && !ocupados.some((o) => o.jardinero === j.id && +new Date(o.desde) < fin + viaje * 60000 && +new Date(o.hasta) > ini - viaje * 60000));
+      if (libre) horas.push({ min, inicio: new Date(ini).toISOString(), fin: new Date(fin).toISOString() });
     }
     if (horas.length) r.push({ dia, horas });
   }
@@ -84,15 +86,21 @@ export function huecos({ minutos, viaje, zona, ajustes: a, cerrados = [], ocupad
 }
 
 // ─── El recorrido de un servicio ───
-export const PASOS = ['solicitado', 'aceptado', 'de_camino', 'en_marcha', 'terminado', 'firmado'];
-export const ESTADOS = { solicitado: 'Solicitado', aceptado: 'Aceptado', de_camino: 'De camino', en_marcha: 'En marcha', terminado: 'Pendiente de tu firma', firmado: 'Terminado', rechazado: 'No aceptado', cancelado: 'Cancelado' };
+export const PASOS = ['solicitado', 'aceptado', 'de_camino', 'en_casa', 'en_marcha', 'terminado', 'firmado'];
+export const ESTADOS = { solicitado: 'Solicitado', aceptado: 'Aceptado', de_camino: 'De camino', en_casa: 'En tu casa', en_marcha: 'Trabajando', terminado: 'Pendiente de tu firma', firmado: 'Terminado', rechazado: 'No aceptado', cancelado: 'Cancelado' };
 /** De qué estado puede salir cada paso, y a cuál lleva. */
 export const CAMBIOS = {
-  aceptar: [['solicitado'], 'aceptado'], rechazar: [['solicitado'], 'rechazado'], camino: [['aceptado'], 'de_camino'], empezar: [['de_camino', 'aceptado'], 'en_marcha'],
-  terminar: [['en_marcha'], 'terminado'], firmar: [['terminado'], 'firmado'], cancelar: [['solicitado', 'aceptado', 'de_camino'], 'cancelado'], mover: [['solicitado', 'aceptado'], 'solicitado'],
+  aceptar: [['solicitado'], 'aceptado'], rechazar: [['solicitado'], 'rechazado'], camino: [['aceptado'], 'de_camino'], llegar: [['de_camino'], 'en_casa'], empezar: [['en_casa'], 'en_marcha'],
+  terminar: [['en_marcha'], 'terminado'], firmar: [['terminado'], 'firmado'], cancelar: [['solicitado', 'aceptado', 'de_camino', 'en_casa'], 'cancelado'], mover: [['solicitado', 'aceptado'], 'solicitado'],
 };
 export const abierto = (s) => !['firmado', 'rechazado', 'cancelado'].includes(s.estado);
 export const TAREAS = ['Siega del césped', 'Bordes', 'Recorte de setos', 'Desherbado', 'Poda ligera', 'Abonado', 'Revisión del riego', 'Plantación', 'Limpieza y retirada de restos', 'Medidas y fotos'];
+/** En qué momento se puede subir cada foto. */
+export const FASES = { antes: ['en_casa'], distinto: ['en_casa'], despues: ['en_marcha'] };
+export const MAX_FOTOS = 12; // por fase
+/** Qué puede no ser como decía la solicitud. */
+export const DIFERENCIAS = ['Es más grande', 'Es más pequeño', 'Está más descuidado', 'Hay más seto o es más alto', 'Hay menos seto', 'Cuesta entrar o trabajar', 'Otra cosa'];
+export const pendienteDeCambio = (s) => s.cambio?.decision === null;
 /** Hasta cuándo puede el cliente cambiar o cancelar sin coste. */
 export const HORAS_CAMBIO = 24;
 export const puedeCambiar = (s, ahora = Date.now()) => ['solicitado', 'aceptado'].includes(s.estado) && +new Date(s.inicio) - ahora >= HORAS_CAMBIO * 3600000;
@@ -109,7 +117,8 @@ export function gastoPorMes(servicios) {
 export const CONDICIONES_VERSION = '2027-01-borrador';
 export const CONDICIONES = [
   'El precio incluye la mano de obra, el desplazamiento y el IVA. No incluye plantas ni materiales.',
-  'Es el precio para el jardín que has descrito. Si al llegar es distinto, te lo decimos antes de empezar y decides tú.',
+  'Es el precio para el jardín que has descrito. Si al llegar es distinto, te enseñamos fotos y el precio nuevo antes de empezar, y decides tú.',
+  'Hacemos fotos del jardín antes y después del trabajo. Las ves tú en la app y las guarda nuestro equipo.',
   'Puedes cambiar o cancelar gratis hasta 24 horas antes.',
   'Si llueve, hiela o hace mucho viento, buscamos otro día sin coste.',
   'No hacemos talas, trabajos en altura ni tratamientos con fitosanitarios.',
