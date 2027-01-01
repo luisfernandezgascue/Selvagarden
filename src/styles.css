@@ -276,7 +276,7 @@ a { text-decoration: none; }
 .dis-cab button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; }
 .dis-cab .barra { flex: 1; height: 5px; border-radius: 99px; background: rgba(45,90,61,0.14); overflow: hidden; }
 .dis-cab .barra div { height: 100%; background: var(--c-green-dark); border-radius: 99px; transition: width .35s ease; }
-.dis-cab small { font-size: 12px; color: var(--c-gray); min-width: 34px; text-align: right; }
+.dis-cab small { font-size: 14px; color: var(--c-gray); min-width: 34px; text-align: right; }
 .dis-cuerpo { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 20px 28px; }
 .dis-cuerpo.entra { animation: disEntra .28s ease both; }
 @keyframes disEntra { from { opacity: 0; transform: translateX(18px); } }
@@ -348,7 +348,7 @@ a { text-decoration: none; }
 .dis-lista { background: #fff; border-radius: 18px; padding: 4px 16px; }
 .dis-lista h3 { font-size: 13px; font-weight: 600; color: var(--c-gray); padding: 14px 0 2px; }
 .dis-lista div { display: flex; gap: 10px; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--c-line-soft); font-size: 15px; line-height: 1.3; }
-.dis-lista div small { display: block; font-size: 13px; color: var(--c-gray); } .dis-lista div b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dis-lista div small { display: block; font-size: 14px; color: var(--c-gray); } .dis-lista div b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dis-lista div.total { font-size: 17px; font-weight: 600; border-bottom: none; padding: 13px 0; }
 .dis-aviso { background: var(--c-gold-light); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #5E4A28; margin-top: 10px; }
 .dis-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; background: #fff; border: none; border-radius: 16px; padding: 10px 16px; margin-top: 10px; font-size: 15px; text-align: left; }
@@ -543,3 +543,26 @@ a { text-decoration: none; }
 .cumple-socio { margin-top: 18px; } .cumple-socio label { font-size: 15px; font-weight: 600; } .cumple-socio div { display: flex; gap: 10px; margin-top: 6px; }
 .cumple-socio input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; font: 500 16px var(--font-sans); background: #fff; border: 1px solid #9DB5A4; border-radius: 10px; }
 .dis-lista div small.tope { color: var(--c-green-dark); font-weight: 600; margin-top: 2px; }
+
+/* ============ SERVICIO DE JARDINERÍA ============ */
+.dis .jn-campo { display: block; margin-top: 16px; font-size: 15px; font-weight: 600; } .dis .jn-campo small { font-weight: 400; color: var(--c-gray); font-size: 14px; }
+.dis .jn-campo input, .dis .jn-campo select, .dis .jn-campo textarea { display: block; width: 100%; min-height: 50px; margin-top: 6px; padding: 12px 14px; font: 500 17px/1.35 var(--font-sans); color: var(--c-black); background: #fff; border: 1px solid #9DB5A4; border-radius: 12px; }
+.dis .jn-campo input::placeholder, .dis .jn-campo textarea::placeholder { color: #767676; }
+.dis-op small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--c-gray); }
+.jn-texto { font-size: 16px; line-height: 1.5; margin: 16px 0; }
+.jn-precio { display: flex; flex-direction: column; gap: 2px; margin-top: 22px; padding: 16px; background: var(--c-green-dark); color: #fff; border-radius: 16px; } .jn-precio b { font: 600 32px/1.1 var(--font-serif); } .jn-precio span { font-size: 15px; line-height: 1.4; }
+.jn-aviso { margin-top: 20px; padding: 16px; background: #fff; border: 1.5px solid var(--c-green-dark); border-radius: 16px; font-size: 16px; line-height: 1.45; } .jn-aviso button { margin-top: 10px; }
+.jn-dias { display: flex; gap: 8px; margin: 18px -20px 0; padding: 0 20px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.jn-dias button { flex: 0 0 62px; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #fff; border: 1.5px solid transparent; border-radius: 14px; } .jn-dias b { font: 600 22px/1 var(--font-sans); } .jn-dias small { font-size: 14px; color: var(--c-gray); }
+.jn-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 16px; } .jn-horas button { min-height: 48px; background: #fff; border: 1.5px solid transparent; border-radius: 12px; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.jn-dias button[aria-pressed="true"], .jn-horas button[aria-pressed="true"] { background: var(--c-green-dark); color: #fff; } .jn-dias button[aria-pressed="true"] small { color: #fff; }
+.jn-lista { padding-left: 20px; font-size: 15px; line-height: 1.5; } .jn-lista li { margin-bottom: 6px; }
+.dis .jn-casilla { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 0; font-size: 16px; line-height: 1.45; } .dis .jn-casilla input { width: 24px; height: 24px; flex-shrink: 0; margin: 0; accent-color: var(--c-green-dark); }
+.jn-cita { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; margin-bottom: 10px; padding: 14px 16px; background: #fff; border: none; border-radius: 16px; text-align: left; } .jn-cita > span:first-child { flex: 1; min-width: 0; } .jn-cita b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; } .jn-cita small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--c-gray); } .jn-cita .p { font-size: 16px; font-weight: 600; white-space: nowrap; } .jn-cita > svg { flex-shrink: 0; }
+.jn-cita em { display: inline-block; margin-top: 7px; padding: 3px 10px; border-radius: 99px; font-size: 14px; font-style: normal; font-weight: 600; background: var(--c-green-light); color: var(--c-green-dark); } .jn-cita em.e-solicitado, .jn-cita em.e-terminado { background: #FBEBDD; color: #8A4310; } .jn-cita em.e-rechazado, .jn-cita em.e-cancelado { background: #EEECE8; color: #55524D; }
+.jn-pasos { list-style: none; margin: 22px 0 0; padding: 0; } .jn-pasos li { position: relative; padding: 0 0 18px 32px; font-size: 16px; line-height: 20px; color: var(--c-gray); } .jn-pasos li::before { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #B9C6BC; background: var(--c-bg); } .jn-pasos li:not(:last-child)::after { content: ''; position: absolute; left: 9px; top: 20px; bottom: 0; width: 2px; background: #D5DCD6; }
+.jn-pasos .hecho::before, .jn-pasos .ahora::before { background: var(--c-green-dark); border-color: var(--c-green-dark); } .jn-pasos .ahora { color: var(--c-black); font-weight: 600; } .jn-pasos .ahora::before { box-shadow: 0 0 0 4px var(--c-green-light); }
+.dis .jn-datos { margin-top: 18px; } .dis .jn-datos a { color: var(--c-green-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .dis .jn-datos dd { min-width: 0; overflow-wrap: anywhere; } .dis .jn-datos dd small { display: block; margin-top: 3px; font-size: 14px; color: var(--c-gray); }
+.jn-quitar { min-height: 44px; padding: 0 6px; background: none; border: none; color: var(--c-green-dark); font-size: 15px; font-weight: 600; }
+.firma { position: relative; margin-top: 18px; } .firma canvas { display: block; width: 100%; height: 180px; background: #fff; border: 1.5px dashed #9DB5A4; border-radius: 14px; touch-action: none; } .firma > span { position: absolute; left: 0; right: 0; top: 78px; text-align: center; font-size: 16px; color: var(--c-gray); pointer-events: none; } .dis .firma .suave:disabled { opacity: .45; }
+.jn-firmado { display: block; width: 240px; max-width: 100%; margin-top: 10px; background: #fff; border-radius: 12px; }

@@ -1,0 +1,120 @@
+// Servicio de jardinería: a dónde llegamos, cuánto se tarda, qué cuesta y qué huecos hay. Sin conexión: lo usan la app y el servidor.
+import { PUEBLOS } from './jardineria-pueblos.js';
+
+// ─── A dónde llegamos ───
+export const RADIO_CERCA = 15; export const RADIO = 30; // km en línea recta desde la tienda
+/** Minutos de coche, solo ida. Por carretera se hace un 30 % más que en línea recta; los primeros 10 km, a ritmo de ciudad. Estimado: se corrige con los viajes reales. */
+export function minutosViaje(km) { const c = km * 1.3; return Math.max(10, Math.ceil((4 + Math.min(c, 10) * 1.4 + Math.max(c - 10, 0) * 0.85) / 5) * 5); }
+export const pueblosDe = (cp) => (PUEBLOS[String(cp || '').trim()] || []).map(([nombre]) => nombre);
+/** null si no llegamos. zona: 'cerca' o 'lejos'. */
+export function zonaDe(cp, pueblo) {
+  const km = PUEBLOS[String(cp || '').trim()]?.find(([n]) => n === pueblo)?.[1]; if (km === undefined || km > RADIO) return null;
+  return { km, viaje: minutosViaje(km), zona: km <= RADIO_CERCA ? 'cerca' : 'lejos' };
+}
+
+// ─── Cuánto se tarda ───
+export const CESPED = { nada: ['No hay', 0], poco: ['Una parte pequeña', 0.25], mitad: ['La mitad', 0.5], casi_todo: ['Casi todo', 0.8] };
+export const ESTADOS_JARDIN = { cuidado: ['Cuidado', 'Se arregla cada pocas semanas', 1], normal: ['Normal', 'Hace un mes o dos', 1.15], descuidado: ['Descuidado', 'Hace más de tres meses', 1.4], abandonado: ['Abandonado', 'Hace más de un año', null] };
+export const ALTURAS = { bajo: ['Hasta 1,80 m', 1], alto: ['De 1,80 a 2,50 m', 1.6], escalera: ['Más de 2,50 m', null] };
+export const VISITA_MIN = 90; export const SERVICIO_MIN = 120; export const SERVICIO_MAX = 480;
+// Una persona con cortacésped autopropulsado y cortasetos. Fuentes y margen de error: claude/Plan_Servicios_Jardineria.md.
+export const RITMOS = { cesped: 500, borde: 300, macizo: 60, suelo: 600, seto: 20, fijo: 20 }; // m²/h, m/h, m²/h, m²/h, m/h y minutos por visita
+
+/**
+ * jardin: { m2, cesped, seto (metros que hay que recortar), altura, estado }. factor: corrección con los servicios ya hechos.
+ * Devuelve { minutos, partes } o { visita: motivo } si antes hay que verlo.
+ */
+export function calcularTiempo({ m2, cesped = 'mitad', seto = 0, altura = 'bajo', estado = 'normal' }, factor = 1) {
+  const ritmo = ESTADOS_JARDIN[estado][2]; const alto = ALTURAS[altura][1];
+  if (ritmo === null) return { visita: 'Un jardín abandonado hay que verlo antes de calcularlo.' };
+  if (seto > 0 && alto === null) return { visita: 'Un seto de más de 2,50 m hay que verlo antes: puede necesitar andamio.' };
+  const hierba = m2 * CESPED[cesped][1]; const resto = m2 - hierba; // del resto, la mitad plantada y la mitad suelo
+  const partes = {
+    cesped: hierba / RITMOS.cesped * 60 + 5 * Math.sqrt(hierba) / RITMOS.borde * 60, // siega y bordes: el contorno de un césped alargado es unas 5 veces la raíz de su superficie
+    macizos: resto / 2 / RITMOS.macizo * 60, suelo: resto / 2 / RITMOS.suelo * 60, seto: seto / RITMOS.seto * 60 * (alto || 1),
+  };
+  const calculado = (Object.values(partes).reduce((a, b) => a + b, 0) * ritmo + RITMOS.fijo) * factor;
+  if (calculado > SERVICIO_MAX) return { visita: 'Es un trabajo de más de un día: lo vemos antes y te damos un precio cerrado.' };
+  return { minutos: Math.max(SERVICIO_MIN, Math.ceil(calculado / 30) * 30), calculado: Math.round(calculado), partes };
+}
+export const textoMinutos = (min) => { const h = Math.floor(min / 60); const m = min % 60; return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ') || '0 min'; };
+
+/** Precio con IVA, en euros enteros. t: los ajustes de la base de datos. */
+export function precioDe(tipo, minutos, zona, t) {
+  const lejos = zona === 'lejos'; if (tipo === 'visita') return Number(lejos ? t.visita_lejos : t.visita_cerca);
+  return Math.round(minutos / 60 * Number(t.hora) + Number(lejos ? t.salida_lejos : t.salida_cerca));
+}
+/** Cuánto se desvía lo real de lo calculado. Con menos de cinco servicios no dice nada. */
+export function desviacion(hechos) {
+  const r = hechos.filter((h) => h.calculado > 0 && h.reales > 0).map((h) => h.reales / h.calculado).sort((a, b) => a - b); if (r.length < 5) return null;
+  const m = r.length >> 1; return { servicios: r.length, factor: Math.round((r.length % 2 ? r[m] : (r[m - 1] + r[m]) / 2) * 100) / 100 };
+}
+
+// ─── Calendario, siempre en hora de Madrid ───
+const partesMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+export function enMadrid(cuando) { const p = Object.fromEntries(partesMadrid.formatToParts(new Date(cuando)).map((x) => [x.type, x.value])); return { dia: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) }; }
+/** El instante que corresponde a ese día y minuto en Madrid, también con el cambio de hora. */
+export function instante(dia, min) { const base = Date.parse(`${dia}T00:00:00Z`) + min * 60000; const m = enMadrid(base); return new Date(base - (Date.parse(`${m.dia}T00:00:00Z`) + m.min * 60000 - base)); }
+export const sumarDias = (dia, n) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+export const horaTexto = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
+export const diaTexto = (dia, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { ...o, timeZone: 'UTC' });
+const diaSemana = (dia) => new Date(`${dia}T12:00:00Z`).getUTCDay() || 7; // 1 lunes, 7 domingo
+
+/** A qué hora acaba un trabajo que empieza en ese minuto: si pisa la comida, se alarga lo que dura la comida. */
+export const finDe = (ini, minutos, a) => (ini < a.comida_fin && ini + minutos > a.comida_ini ? ini + minutos + a.comida_fin - a.comida_ini : ini + minutos);
+/**
+ * Huecos libres: [{ dia, horas: [{ min, inicio, fin }] }]. ocupados: [{ jardinero, desde, hasta }] con el viaje dentro. jardineros: ids.
+ * Cada cita reserva el viaje de ida y el de vuelta. Las de lejos solo van en sus días, para juntarlas.
+ */
+export function huecos({ minutos, viaje, zona, ajustes: a, cerrados = [], ocupados = [], jardineros, ahora = Date.now() }) {
+  const desde = +new Date(ahora) + a.antelacion_h * 3600000; const hoy = enMadrid(ahora).dia; const r = [];
+  const libre = (ini, fin) => jardineros.some((j) => !ocupados.some((o) => o.jardinero === j && +new Date(o.desde) < fin && +new Date(o.hasta) > ini));
+  for (let n = 0; n <= a.dias_vista; n++) {
+    const dia = sumarDias(hoy, n); if (!(zona === 'lejos' ? a.dias_lejos : a.dias).includes(diaSemana(dia)) || cerrados.includes(dia)) continue;
+    const horas = [];
+    for (let min = a.abre; min < a.cierra; min += 30) {
+      if (min >= a.comida_ini && min < a.comida_fin) continue;
+      const acaba = finDe(min, minutos, a); if (acaba > a.cierra) break;
+      const ini = +instante(dia, min); const fin = +instante(dia, acaba); if (ini < desde || !libre(ini - viaje * 60000, fin + viaje * 60000)) continue;
+      horas.push({ min, inicio: new Date(ini).toISOString(), fin: new Date(fin).toISOString() });
+    }
+    if (horas.length) r.push({ dia, horas });
+  }
+  return r;
+}
+
+// ─── El recorrido de un servicio ───
+export const PASOS = ['solicitado', 'aceptado', 'de_camino', 'en_marcha', 'terminado', 'firmado'];
+export const ESTADOS = { solicitado: 'Solicitado', aceptado: 'Aceptado', de_camino: 'De camino', en_marcha: 'En marcha', terminado: 'Pendiente de tu firma', firmado: 'Terminado', rechazado: 'No aceptado', cancelado: 'Cancelado' };
+/** De qué estado puede salir cada paso, y a cuál lleva. */
+export const CAMBIOS = {
+  aceptar: [['solicitado'], 'aceptado'], rechazar: [['solicitado'], 'rechazado'], camino: [['aceptado'], 'de_camino'], empezar: [['de_camino', 'aceptado'], 'en_marcha'],
+  terminar: [['en_marcha'], 'terminado'], firmar: [['terminado'], 'firmado'], cancelar: [['solicitado', 'aceptado', 'de_camino'], 'cancelado'], mover: [['solicitado', 'aceptado'], 'solicitado'],
+};
+export const abierto = (s) => !['firmado', 'rechazado', 'cancelado'].includes(s.estado);
+export const TAREAS = ['Siega del césped', 'Bordes', 'Recorte de setos', 'Desherbado', 'Poda ligera', 'Abonado', 'Revisión del riego', 'Plantación', 'Limpieza y retirada de restos', 'Medidas y fotos'];
+/** Hasta cuándo puede el cliente cambiar o cancelar sin coste. */
+export const HORAS_CAMBIO = 24;
+export const puedeCambiar = (s, ahora = Date.now()) => ['solicitado', 'aceptado'].includes(s.estado) && +new Date(s.inicio) - ahora >= HORAS_CAMBIO * 3600000;
+
+/** Lo gastado, por meses: [{ mes: '2027-05', total, servicios }], el más reciente primero. Solo lo firmado. */
+export function gastoPorMes(servicios) {
+  const m = new Map();
+  for (const s of servicios) if (s.estado === 'firmado') { const k = enMadrid(s.inicio).dia.slice(0, 7); const x = m.get(k) || { mes: k, total: 0, servicios: 0 }; x.total += Math.round(Number(s.importe) * 100); x.servicios++; m.set(k, x); }
+  return [...m.values()].map((x) => ({ ...x, total: x.total / 100 })).sort((a, b) => b.mes.localeCompare(a.mes));
+}
+
+// ─── Condiciones y parte de trabajo ───
+// BORRADOR: lo revisa el abogado antes de abrir el servicio a los clientes. Si cambia el texto, cambiar también la versión.
+export const CONDICIONES_VERSION = '2027-01-borrador';
+export const CONDICIONES = [
+  'El precio incluye la mano de obra, el desplazamiento y el IVA. No incluye plantas ni materiales.',
+  'Es el precio para el jardín que has descrito. Si al llegar es distinto, te lo decimos antes de empezar y decides tú.',
+  'Puedes cambiar o cancelar gratis hasta 24 horas antes.',
+  'Si llueve, hiela o hace mucho viento, buscamos otro día sin coste.',
+  'No hacemos talas, trabajos en altura ni tratamientos con fitosanitarios.',
+  'Al terminar, firmas el parte con lo que se ha hecho y te lo mandamos a tu correo.',
+];
+/** Si el servicio cae dentro de los 14 días de desistimiento, el cliente tiene que pedirlo expresamente (art. 98.8 de la ley de consumidores). */
+export const pideInicio = (inicio, ahora = Date.now()) => +new Date(inicio) - ahora < 14 * 86400000;
+export const textoConformidad = (importe) => `He visto el trabajo descrito en este parte y estoy conforme con él y con su precio, ${Number(importe).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€ con IVA.`;

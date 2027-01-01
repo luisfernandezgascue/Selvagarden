@@ -1,40 +1,17 @@
 // Notificaciones push. GET: la pasada diaria (la llama Vercel a las 9:00 de Madrid). POST: la app pide la clave pública o un aviso de prueba.
 import { createClient } from '@supabase/supabase-js';
-import * as webpush from 'web-push';
 import { hoyISO, tareasDeHoy } from '../src/lib/cuidados.js';
 import { AVISO_PRUEBA, textoAviso } from '../src/lib/aviso-texto.js';
 import { clienteSquare } from './_lib/square.js';
 import { repasarNiveles } from './_lib/niveles-dia.js';
+import { avisar, borrar, claves, leer, mandar } from './_lib/push.js';
+import { recordarCitas } from './_lib/jardineria.js';
 
 export const config = { maxDuration: 60 };
 const TANDA = 500;
-const WEB = 'https://selvagarden.vercel.app';
 const conectar = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 const POR_PAGINA = 1000; // Supabase no da más de mil filas por consulta
 const todas = async (pedir) => { const r = []; for (let d = 0; ; d += POR_PAGINA) { const x = await leer(pedir().order('id').range(d, d + POR_PAGINA - 1)); r.push(...x); if (x.length < POR_PAGINA) return r; } };
-const leer = async (consulta) => { const { data, error } = await consulta; if (error) throw new Error(error.message); return data || []; };
-
-/** La pareja de claves. Si no existe, se crea aquí mismo y se guarda donde solo llega el servidor. */
-async function claves(db, crear = webpush.generateVAPIDKeys) {
-  const mirar = () => leer(db.from('claves_servidor').select('publica, privada').eq('nombre', 'avisos'));
-  let [k] = await mirar(); if (k) return k;
-  const nueva = crear();
-  await db.from('claves_servidor').insert({ nombre: 'avisos', publica: nueva.publicKey, privada: nueva.privateKey }); // si otro la ha creado a la vez, vale la suya
-  [k] = await mirar(); if (!k) throw new Error('no se han podido crear las claves'); return k;
-}
-
-const mandar = (movil, texto, k) => webpush.sendNotification({ endpoint: movil.endpoint, keys: { p256dh: movil.p256dh, auth: movil.auth_key } }, JSON.stringify(texto),
-  { vapidDetails: { subject: WEB, publicKey: k.publica, privateKey: k.privada }, TTL: 12 * 3600, urgency: 'normal', topic: 'hoy', timeout: 8000 });
-
-const borrar = async (db, ids) => { for (let i = 0; i < ids.length; i += 100) await db.from('push_subscriptions').delete().in('id', ids.slice(i, i + 100)); };
-/** Manda a todos los móviles de una persona. Los que ya no existen se borran. */
-async function avisar(db, moviles, texto, k, enviar, perdidosDespues) {
-  const r = await Promise.allSettled(moviles.map((m) => enviar(m, texto, k)));
-  const perdidos = moviles.filter((_, i) => [404, 410].includes(r[i].reason?.statusCode)).map((m) => m.id);
-  if (perdidosDespues) perdidosDespues.push(...perdidos); else await borrar(db, perdidos);
-  r.filter((x) => x.reason && ![404, 410].includes(x.reason.statusCode)).forEach((x) => console.error('[avisos] envío:', x.reason.statusCode || x.reason.message));
-  return r.filter((x) => x.status === 'fulfilled').length;
-}
 
 async function pasada(db, enviar, ahora) {
   const hoy = hoyISO(ahora); const total = { personas: 0, avisadas: 0, moviles: 0 }; const perdidos = [];
@@ -81,7 +58,8 @@ export function crearAvisos({ db: abrir = conectar, enviar = mandar, ahora = () 
         const hora = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Madrid' }).format(ahora()));
         if (hora < 9 || hora >= 21) return res.status(200).json({ saltada: 'fuera de horas' });
         const niveles = await repasarNiveles(db, process.env.SQUARE_ACCESS_TOKEN ? clienteSquare(process.env.SQUARE_ACCESS_TOKEN) : null);
-        const r = await pasada(db, enviar, ahora()); console.log('[avisos]', JSON.stringify({ ...r, niveles })); return res.status(200).json({ ok: true });
+        const citas = await recordarCitas(db, enviar, ahora());
+        const r = await pasada(db, enviar, ahora()); console.log('[avisos]', JSON.stringify({ ...r, niveles, citas })); return res.status(200).json({ ok: true });
       }
       if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
       const token = /^Bearer (.+)$/.exec(req.headers?.authorization || '')?.[1];

@@ -54,7 +54,7 @@ self.addEventListener('push', e => {
   try { a = e.data.json(); } catch { /* sin texto: se enseña el de siempre */ }
   if (a.n > 0) self.navigator.setAppBadge?.(a.n)?.catch?.(() => {});
   e.waitUntil(self.registration.showNotification(a.titulo || 'Tus plantas te necesitan', {
-    body: a.cuerpo || 'Abre Mi Selva para ver qué toca hoy.', icon: '/brand/SelvaGarden_pictograma_claro_1024.png', tag: 'hoy', renotify: true, lang: 'es', data: { ir: a.ir || 'selva' },
+    body: a.cuerpo || 'Abre Mi Selva para ver qué toca hoy.', icon: '/brand/SelvaGarden_pictograma_claro_1024.png', tag: a.tag || 'hoy', renotify: true, lang: 'es', data: { ir: a.ir || 'selva' },
   }));
 });
 self.addEventListener('notificationclick', e => {

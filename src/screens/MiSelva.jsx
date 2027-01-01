@@ -8,10 +8,11 @@ import { Guia, InspirarRamo } from './Guia';
 import { CompraNueva, Entrar, EntradaCasa, Invitar, QuienVive, Repetidas, Salir } from './Casa';
 import { Cuantas, Mote, PonerNombres } from './Varias';
 import { puedeCompartir } from '../lib/casa';
+import { puedeJardineria } from '../lib/servicios-datos';
 
 const Cargando = () => <div className="mp-cargando" role="status" aria-label="Cargando"><i/></div>;
 
-export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
+export default function MiSelva({ onTab, onDisena, onJardineria, destino, verProducto }) {
   const { customer } = useCustomer(); const s = useSelva();
   const [pila, setPila] = useState(destino ? [typeof destino === 'string' ? { id: destino } : destino] : []); // por dónde ha ido entrando, para poder volver
   const cuerpo = useRef(null); const v = pila[pila.length - 1] || { id: 'inicio' };
@@ -70,6 +71,7 @@ export default function MiSelva({ onTab, onDisena, destino, verProducto }) {
                 <button onClick={() => ir('especies')}><i aria-hidden="true">📖</i><b>Guía de plantas</b></button>
                 <button onClick={() => ir('ramo')}><i aria-hidden="true">💐</i><b>Inspirar un ramo</b></button>
               </div>
+              {puedeJardineria(customer) && <button className="mp-diag" onClick={onJardineria}><i aria-hidden="true" style={{ fontStyle: 'normal', fontSize: 22 }}>🧤</i><span>Un jardinero en tu casa<small>Pide una visita o un servicio y elige el día</small></span><Icon.Chevron size={18}/></button>}
               <button className="entrada-disena" onClick={onDisena}><b>Diseña tu terraza o jardín</b><span>Tres propuestas con plantas de verdad y su precio</span><i aria-hidden="true">🪴</i></button>
               {!invita && s.plantas.length > 0 && <button className="suave" style={{ marginTop: 10 }} onClick={() => ir('entrar')}>Tengo un código de otra casa</button>}
             </>
